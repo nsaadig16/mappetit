@@ -1,0 +1,58 @@
+---
+title: "Project 2 - Mappetit"
+subtitle: "Distributed Computing"
+author:
+  - name: "Naïm Saadi Gallego"
+    mail: "nsg9@alumnes.udl.cat"
+  - name: "Eduard Térmens Botanch"
+    mail: "etb8@alumnes.udl.cat"
+date: today # YYYY-MM-DD
+# Uncomment these to add bibliography:
+#======================
+#bibliography: references.bibtex
+#biblio-style: ieee
+#cite-method: biblatex
+#======================
+
+#======================
+# You can toggle these:
+#======================
+lof: false             # List of figures
+toc: true              # Table of contents
+toc-depth: 2
+number-sections: true
+#====================
+---
+
+# Title
+
+Lorem ipsum dolor sit amet.
+
+## Subtitle
+
+Lorem ipsum dolor sit amet. footnote^[This is a footnote].
+You can also cite bibliography:
+<!--Uncomment this to see it --> 
+<!-- Reference this[^@keyword] --> 
+ Reference this ^[@keyword]  
+
+### Subsubtitle
+
+Lorem bla bla bla... $\text{inline } m^a \cdot th = \text{mod} e$
+
+$$
+\mathbb{B}igger ~~m^a \cdot th = \text{mod} e
+$$
+
+::: {#lst-code}
+
+``` {.python }
+print("This is some code!")
+```
+This is the caption!
+:::
+
+I'm referencing (@lst-code)!
+
+::: {#refs}
+:::
