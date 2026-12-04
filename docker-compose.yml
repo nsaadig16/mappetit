@@ -1,0 +1,42 @@
+name: mappetit
+
+services:
+  db:
+    image: postgres:17
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+    networks: [internal]
+    ports: ["5432:5432"]
+
+  redis:
+    image: redis:7
+    networks: [internal]
+
+  backend:
+    build: ./backend
+    env_file: .env
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    ports: ["8000:8000"]
+    networks: [internal, egress]
+
+  # frontend:
+  #   build: ./frontend
+  #   ports: ["8080:80"]
+  #   depends_on: [backend]
+  #   networks: [internal]
+
+networks:
+  internal:      # BD, Redis i backend; sense sortida a internet
+    internal: true
+  egress:        # només el backend; és la xarxa que es talla a la demo de fallada
+    driver: bridge
+
+volumes:
+  pgdata:

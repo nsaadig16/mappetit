@@ -1,0 +1,41 @@
+# Naïm — Dades, ETL, analítica i rendiment
+
+Responsable de: infraestructura (Docker), model de dades, ingesta (Mòdul A), analítica (B2),
+resiliència (N1) i proves de càrrega (N2). Les tasques estan **en ordre**: fes-les de dalt a baix.
+
+## 🎯 Fins dijous 10/12 — esborrany d'arquitectura
+
+1. [ ] **Repositori i entorn.** Crear el repo a GitHub, pujar l'esquelet, afegir la parella com a col·laboradora, protegir `main` (merge via PR).
+2. [ ] **Acord inicial amb Edu (30 min).** Tancar junts: format d'error (`errors.py`), embolcall analític (`envelope.py`: `data`, `meta`, `quality`) i esquema de paginació. Edu els implementa; tu els fas servir.
+3. [ ] **Explorar les APIs a mà** (curl/Bruno) i apuntar per a l'informe: límits, clau (`1` de test a TheMealDB), condicions d'ús, i que REST Countries `/all` exigeix `fields` (màx. 10).
+4. [ ] **`config.py` + `database.py`** (settings, engine async, sessió, `Base`) i `alembic/env.py` funcionant.
+5. [ ] **Models d'ingesta** (`ingestion/models.py`): `countries`, `meals`, `meal_ingredients`, `area_country_map`, `etl_runs`. Primera migració.
+6. [ ] **`http_client.py`**: timeout explícit, reintents amb backoff exponencial per a timeout/5xx/429, cap reintent per a la resta de 4xx.
+7. [ ] **`BaseETL`** (`ingestion/base.py`): crea la fila a `etl_runs`, compta *fetched/stored*, desa errors, marca l'estat final. Un ETL que falla **mai** tomba l'API.
+8. [ ] **ETL REST Countries**: dues crides `/all` amb camps diferents, merge per `cca3`, upsert idempotent (`ON CONFLICT` + `content_hash`).
+9. [ ] **ETL TheMealDB**: `search.php?f=a..z` amb ~1 petició/s, normalitzar ingredients (minúscules, sense espais), upsert idempotent, `first_seen_at` / `last_seen_at`.
+10. [ ] **Mapeig `strArea` → `cca3`** (`mapping.py`) per demònim + excepcions manuals; llistar les àrees no mapejades.
+11. [ ] **Diagrama d'arquitectura** (draw.io o Mermaid a `docs/architecture/`) i llista de funcionalitats per lliurar el 10/12.
+
+## 🎯 Fins dimecres 16/12 — revisió amb el sistema funcionant
+
+12. [ ] **Scheduler** (`scheduler.py`) amb APScheduler + endpoints A3 (`/etl/{source}/run` → 202 amb `run_id`, `/results`, `/history` paginat). Protegits amb `require_admin` de Edu.
+13. [ ] **`GET /health`**: estat de la BD i de cada font (últim èxit, últim error, edat de les dades).
+14. [ ] **Analítica — funcions pures** a `analytics/service.py`: Jaccard, Spearman, agregacions. Escriu-les abans que els endpoints.
+15. [ ] **Endpoints analítics** (mínim 5, 3 creuats): `coverage`, `ingredients/top`, `landlocked-seafood`, `similarity`, `neighbours`, `correlation`, `catalog/categories`, `catalog/growth`. Validació de paràmetres, rangs de dates i paginació on toqui.
+16. [ ] **Bloc `quality`** a cada resposta: frescor per font, `degraded`, i què falta (àrees no mapejades, països sense receptes).
+17. [ ] **Documentació OpenAPI**: exemples de petició/resposta i com interpretar cada mètrica (al `description` de cada endpoint).
+18. [ ] Passar a Edu la llista d'endpoints i exemples de resposta perquè pugui fer els gràfics.
+
+## 🎯 Fins dilluns 21/12 — lliurament
+
+19. [ ] **Escenari de fallada**: `make cut-internet` durant una execució d'ETL; comprovar reintents, `/health` amb l'error i analítica servint dades guardades amb `degraded: true`. Fer captures i logs per a l'informe.
+20. [ ] **Load test "abans"**: Locust contra `/analytics/similarity` i un altre endpoint, a 10 i 50 usuaris, 60 s cadascun. Desar CSV a `loadtest/results/`.
+21. [ ] **Millora**: precomputar la matriu de similitud en acabar l'ETL de TheMealDB (taula o Redis) i/o afegir índexs. Repetir el test ("després").
+22. [ ] **Tests del teu àmbit**: ETL amb l'API mockejada (respx), idempotència, reintents, dos endpoints analítics.
+23. [ ] **Informe — les teves seccions**: APIs i límits, pipeline d'ingesta, model de dades, fórmules (Jaccard, Spearman, per càpita), resiliència, load test (taula RPS, mediana, p95, errors).
+24. [ ] Apuntar les **hores dedicades** per mòdul (es demanen a l'informe).
+
+## 🎤 22–23/12 — presentació
+
+25. [ ] Assajar la demo: ETL real de les dues APIs + escenari de fallada en < 3 min.

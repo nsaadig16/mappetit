@@ -1,0 +1,43 @@
+# Edu — Autenticació, usuaris, interfície i qualitat
+
+Responsable de: autenticació i rols (B1), infraestructura transversal de l'API (errors, logs,
+request id, ús), interfície d'usuari i d'administració (Mòdul C), tests i desplegament (D).
+Les tasques estan **en ordre**: fes-les de dalt a baix.
+
+## 🎯 Fins dijous 10/12 — esborrany d'arquitectura
+
+1. [ ] **Clonar el repo**, `cp .env.example .env`, `make up` i comprovar que `/health` respon.
+2. [ ] **Acord inicial amb Naïm (30 min).** Tancar el format d'error, l'embolcall analític (`data`, `meta`, `quality`) i la paginació.
+3. [ ] **`errors.py`**: format únic `{"error": {"code", "message", "details", "request_id"}}` i handlers per a `HTTPException`, errors de validació i excepcions no controlades.
+4. [ ] **`logging.py` + `middleware.py`**: logs JSON amb structlog, `X-Request-ID` a cada petició i a totes les seves línies de log, sense passwords ni tokens.
+5. [ ] **`pagination.py` + `envelope.py`** segons l'acord amb Naïm.
+6. [ ] **Model `users`** + migració (coordina-ho amb Naïm per no trepitjar-vos a Alembic).
+7. [ ] **`auth/security.py`**: hash argon2, creació/validació de JWT d'accés i de refresc (amb `jti`).
+8. [ ] **Endpoints d'autenticació**: register (rol `user` per defecte; només un admin crea admins), login (mateix 401 per usuari o password erronis), refresh, logout (revoca el refresc).
+9. [ ] **`dependencies.py`**: `get_current_user` i `require_admin` — Naïm els necessita per a `/etl/*`.
+10. [ ] **Admin inicial** creat a l'arrencada des de `BOOTSTRAP_ADMIN_*`.
+11. [ ] Ajudar Naïm amb el diagrama d'arquitectura i la llista de funcionalitats.
+
+## 🎯 Fins dimecres 16/12 — revisió amb el sistema funcionant
+
+12. [ ] **Endpoints d'usuaris**: GET/PUT/DELETE `/users/{id}` (propietari o admin), GET `/users` paginat amb filtre de rol, PUT `/users/{id}/role`. Soft delete.
+13. [ ] **CORS** restringit a `CORS_ORIGINS`.
+14. [ ] **Registre d'ús** (`request_log` des del middleware) i endpoints `/admin/usage` i `/admin/raw/{table}`.
+15. [ ] **Crear el frontend** (veure `frontend/README.md`): React + Vite + TanStack Query + Recharts. Client Axios amb interceptor que renova el token en rebre un 401.
+16. [ ] **Pantalles d'usuari**: registre, login, dashboard amb resums i **gràfics superposats** de les dues fonts.
+17. [ ] **Dockerfile del frontend** (node build + nginx) i activar el servei a `docker-compose.yml`. Comprovar que `make up` aixeca tot des d'un clon net.
+
+## 🎯 Fins dilluns 21/12 — lliurament
+
+18. [ ] **Dashboard d'admin**: CRUD d'usuaris, dades crues, llançar ETLs i veure'n l'estat i l'historial, estadístiques d'ús i salut de cada font.
+19. [ ] **Mostrar dades degradades a la UI**: avís visible quan `quality.degraded` és cert i edat de les dades.
+20. [ ] **Tests** (entre tots dos, mínim 10): autenticació (register, login, 401 indistingible, refresh, logout) i permisos d'usuaris (403/404).
+21. [ ] **CI** (`.github/workflows/ci.yml` ja hi és): fer que passi en verd.
+22. [ ] **README** final: instal·lació, exemples de crides (curl), variables d'entorn.
+23. [ ] **Informe — les teves seccions**: autenticació i flux de tokens, documentació de l'API, estratègia de logs amb exemples, captures de les interfícies, **informe d'ús d'IA** (eines, models, prompts, codi generat, què ha funcionat i què no), guia de desplegament.
+24. [ ] **Diapositives** en PDF.
+25. [ ] Apuntar les **hores dedicades** per mòdul.
+
+## 🎤 22–23/12 — presentació
+
+26. [ ] Assajar la demo: registre/login, insights de l'usuari, dashboard d'admin llançant un ETL.

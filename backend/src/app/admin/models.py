@@ -1,0 +1,1 @@
+"""Taula request_log."""
