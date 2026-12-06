@@ -23,7 +23,7 @@ dependencies = [
 ]
 authors = [
   {name = "Naïm Saadi Gallego", email = "nsg9@alumnes.udl.cat"},
-  {name = "Eduard Térmens Botanch, email = "etb8@alumnes.udl.cat"}
+  {name = "Eduard Térmens Botanch", email = "etb8@alumnes.udl.cat"}
 ]
 
 [project.optional-dependencies]
