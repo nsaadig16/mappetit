@@ -5,7 +5,7 @@ resiliència (N1) i proves de càrrega (N2). Les tasques estan **en ordre**: fes
 
 ## 🎯 Fins dijous 10/12 — esborrany d'arquitectura
 
-1. [ ] **Repositori i entorn.** Crear el repo a GitHub, pujar l'esquelet, afegir la parella com a col·laboradora, protegir `main` (merge via PR).
+1. [x] **Repositori i entorn.** Crear el repo a GitHub, pujar l'esquelet, afegir la parella com a col·laboradora, protegir `main` (merge via PR).
 2. [ ] **Acord inicial amb Edu (30 min).** Tancar junts: format d'error (`errors.py`), embolcall analític (`envelope.py`: `data`, `meta`, `quality`) i esquema de paginació. Edu els implementa; tu els fas servir.
 3. [ ] **Explorar les APIs a mà** (curl/Bruno) i apuntar per a l'informe: límits, clau (`1` de test a TheMealDB), condicions d'ús, i que REST Countries `/all` exigeix `fields` (màx. 10).
 4. [ ] **`config.py` + `database.py`** (settings, engine async, sessió, `Base`) i `alembic/env.py` funcionant.
