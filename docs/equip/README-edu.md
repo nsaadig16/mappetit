@@ -6,8 +6,8 @@ Les tasques estan **en ordre**: fes-les de dalt a baix.
 
 ## 🎯 Fins dijous 10/12 — esborrany d'arquitectura
 
-1. [ ] **Clonar el repo**, `cp .env.example .env`, `make up` i comprovar que `/health` respon.
-2. [ ] **Acord inicial amb Naïm (30 min).** Tancar el format d'error, l'embolcall analític (`data`, `meta`, `quality`) i la paginació.
+1. [x] **Clonar el repo**, `cp .env.example .env`, `make up` i comprovar que `/health` respon.
+2. [x] **Acord inicial amb Naïm (30 min).** Tancar el format d'error, l'embolcall analític (`data`, `meta`, `quality`) i la paginació.
 3. [ ] **`errors.py`**: format únic `{"error": {"code", "message", "details", "request_id"}}` i handlers per a `HTTPException`, errors de validació i excepcions no controlades.
 4. [ ] **`logging.py` + `middleware.py`**: logs JSON amb structlog, `X-Request-ID` a cada petició i a totes les seves línies de log, sense passwords ni tokens.
 5. [ ] **`pagination.py` + `envelope.py`** segons l'acord amb Naïm.
