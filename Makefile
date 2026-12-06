@@ -1,4 +1,4 @@
-.PHONY: up down logs build test lint migrate revision cut-internet restore-internet loadtest
+.PHONY: up down logs build test lint migrate revision context cut-internet restore-internet loadtest
 
 up:
 	docker compose up -d --build

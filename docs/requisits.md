@@ -1,0 +1,159 @@
+# Requisits del Projecte 2 — checklist
+
+Resum amb paraules nostres de l'enunciat (Web Services, CD 26/27). L'original en PDF no es
+puja al repo: cadascú el té a `docs/enunciat/` (ignorat per git).
+Marqueu `[x]` quan un requisit estigui fet **i provat**. Entre claudàtors, on es fa al repo.
+
+## Calendari
+
+| Data | Fita | Pes |
+|---|---|---|
+| Dj 10/12 | Esborrany del diagrama d'arquitectura + funcionalitats; declarar mòduls opcionals | fins a −3 |
+| Dc 16 – Dj 17/12 | Revisió a classe amb el sistema funcionant | fins a −4 |
+| Dl 21/12, 23:59 | Informe PDF + enllaç al repo + diapositives PDF | 18 pts |
+| Dt 22 – Dc 23/12 | Presentació (10 min) + demo en directe + preguntes (3 min) | 12 pts |
+
+Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a −10.
+
+## Mòdul A — Integració i agregació de dades
+
+### A1. APIs
+- [ ] Mínim dues APIs públiques de domini o estructura diferent (TheMealDB + REST Countries)
+- [ ] Parella registrada a la taula de grups (no repetida per cap altre equip)
+- [ ] Documentat per a cada API: límit de peticions, si cal clau, si les condicions permeten guardar dades → justifica la freqüència d'ingesta
+
+### A2. Capa d'ingesta (DISL) — un ETL per API [`ingestion/`]
+- [ ] Descarrega, normalitza i neteja les dades
+- [ ] Idempotent: executar-lo dos cops no crea duplicats
+- [ ] Respecta el límit de peticions de la font
+- [ ] Guarda només la part rellevant de les dades crues
+- [ ] Registra cada execució: inici, fi, registres descarregats, registres guardats, errors
+- [ ] S'executa en segon pla de forma programada, sense bloquejar l'API
+
+### A3. Endpoints d'ETL (només admin)
+- [ ] `POST /etl/{source}/run` → 202 amb identificador d'execució
+- [ ] `GET /etl/{source}/results` → resultat de l'última execució
+- [ ] `GET /etl/{source}/history` → historial paginat
+
+## Mòdul B — API REST
+
+### B1. Autenticació i rols [`auth/`, `users/`]
+- [ ] JWT amb token d'accés i de refresc
+- [ ] Contrasenyes només com a hash amb sal
+- [ ] Rols: admin (accés total) i usuari (només recursos propis)
+- [ ] `POST /auth/register` — rol `user` per defecte; només un admin pot crear admins (201 / 400, 409)
+- [ ] `POST /auth/login` — retorna access, refresh, caducitat i rol (200 / 401)
+- [ ] Usuari inexistent i contrasenya incorrecta donen el **mateix** 401
+- [ ] `POST /auth/refresh` (200 / 401)
+- [ ] `POST /auth/logout` invalida el refresc (204 / 401)
+- [ ] `GET /users/{id}` — propi o admin (200 / 401, 403, 404)
+- [ ] `PUT /users/{id}` — actualització parcial, propi o admin (200 / 400, 401, 403, 404)
+- [ ] `DELETE /users/{id}` — soft delete, propi o admin (204 / 401, 403, 404)
+- [ ] `GET /users?page=&limit=&role=` — paginat, només admin (200 / 401, 403)
+- [ ] `PUT /users/{id}/role` — només admin (200 / 400, 401, 403, 404)
+- [ ] Si canviem rutes o payloads respecte l'enunciat, justificar-ho a l'informe
+
+### B2. Endpoints analítics [`analytics/`]
+- [ ] Mínim 5 endpoints analítics
+- [ ] Mínim 3 combinen dades de les dues fonts
+- [ ] Anàlisi amb sentit: correlacions, agregacions, tendències, filtres...
+- [ ] Filtres, rangs de dates i paginació on tingui sentit; tots els paràmetres validats
+- [ ] Dades que falten indicades explícitament a la resposta (quina font o període és incomplet)
+- [ ] JSON estructurat, codis d'estat coherents i **un sol format d'error** a tota l'API
+- [ ] Cada endpoint documentat a OpenAPI amb exemples de petició/resposta i com interpretar cada mètrica
+- [ ] Serveixen tant el dashboard d'usuari com el d'admin
+
+## Mòdul C — Interfície [`frontend/`]
+
+### C1. Dashboard d'usuari
+- [ ] Registre i login
+- [ ] Veure i explorar resums i analítiques
+- [ ] Gràfics superposats que comparen les dues fonts
+
+### C2. Dashboard d'admin
+- [ ] Login
+- [ ] CRUD d'usuaris
+- [ ] Veure les dades crues
+- [ ] Llançar ETLs i veure'n l'estat i l'historial
+- [ ] Estadístiques d'ús (peticions per endpoint, per usuari, taxa d'errors) i salut de cada font
+
+### Ús d'IA a la UI
+- [ ] Anotar eines, models i prompts mentre es fa (cal a l'informe, amb exemples de codi generat i què ha funcionat i què no)
+
+## Mòdul D — Desplegament
+- [ ] Arrenca des d'un clon net amb una sola comanda documentada (`make up`)
+- [ ] (Opcional, es valora) desplegament al núvol
+
+## Requisits no funcionals
+
+### N1. Resiliència
+- [ ] Timeout explícit a totes les crides externes
+- [ ] Reintents amb backoff exponencial i màxim d'intents per a timeout, 5xx i 429
+- [ ] Cap reintent per a la resta de 4xx
+- [ ] Si una font cau, es continuen servint les dades guardades i la resposta diu quina antiguitat tenen
+- [ ] Un ETL que falla mai tomba l'API
+- [ ] `GET /health`: estat de la BD i de cada font (últim èxit, últim error)
+- [ ] Escenari de fallada preparat per a la demo (desconnectar la xarxa `egress`)
+
+### N2. Prova de càrrega [`loadtest/`]
+- [ ] Eina: Locust
+- [ ] Mínim 2 endpoints, un d'ells analític
+- [ ] Dos nivells de càrrega (10 i 50 usuaris), mínim 60 s cadascun
+- [ ] Per a cada execució: peticions/s, latència mediana i p95, taxa d'errors
+- [ ] Identificar el coll d'ampolla principal
+- [ ] Aplicar com a mínim una millora (índex, cache, precomputació) i comparar abans/després
+- [ ] Mai contra les APIs públiques, només contra la nostra plataforma
+
+### N3. Seguretat, observabilitat i tests
+- [ ] Cap secret al repo; configuració per variables d'entorn amb plantilla (`.env.example`)
+- [ ] Tota l'entrada validada
+- [ ] CORS restringit als orígens de la nostra UI
+- [ ] Logs estructurats en JSON
+- [ ] Cada petició té un identificador que apareix a totes les seves línies de log
+- [ ] Mai es loguegen contrasenyes ni tokens
+- [ ] Mínim 10 tests automàtics, que cobreixin:
+  - [ ] autenticació
+  - [ ] un ETL amb l'API externa mockejada
+  - [ ] dos endpoints analítics
+
+## Millores opcionals (no obligatòries, poden pujar la nota del criteri)
+- [ ] Circuit breaker per font externa
+- [ ] Rate limiting per usuari
+- [ ] CI que executa els tests (ja tenim `.github/workflows/ci.yml`)
+- [ ] Actualitzacions en directe al dashboard (WebSockets / SSE)
+- [ ] Rotació del token de refresc
+
+Mòduls opcionals E (gRPC) i F (quàntica): **descartats**.
+
+## Lliurables
+
+### Informe (PDF)
+- [ ] Resum amb les funcionalitats principals
+- [ ] Diagrama d'arquitectura + decisions de disseny **i alternatives descartades** (`docs/context/decisions.md`)
+- [ ] APIs integrades: per què, límits, pipeline d'ingesta
+- [ ] Model de dades, lògica d'agregació i fórmules
+- [ ] Documentació de l'API: llista d'endpoints, flux d'autenticació, exemples de petició/resposta
+- [ ] Estratègia de resiliència i resultat de l'escenari de fallada
+- [ ] Prova de càrrega: mètode, resultats i millora aplicada
+- [ ] Estratègia de logs amb exemples
+- [ ] Captures de les interfícies d'usuari i d'admin
+- [ ] Informe d'ús d'IA a la UI, amb prompts i exemples
+- [ ] Guia de desplegament
+- [ ] Hores dedicades per cada membre a cada mòdul
+
+### Repositori (GitHub)
+- [ ] README amb instal·lació, exemples de crides a l'API i plantilla de variables d'entorn
+- [ ] Tests automàtics inclosos
+- [ ] L'historial de commits mostra la feina dels dos membres
+
+### Presentació (diapositives en PDF)
+- [ ] 10 min + 3 min de preguntes; parlen els dos
+- [ ] Sistema funcionant en directe
+- [ ] Una ingesta real de les dues APIs
+- [ ] Insights agregats per a un usuari concret
+- [ ] Escenari de fallada
+- [ ] Explicar la lògica d'anàlisi i defensar les decisions de disseny
+
+## Ús d'IA i integritat acadèmica
+- [ ] Declarar tot ús d'IA generativa (eina i prompts), no només a la UI
+- [ ] Tots dos hem de poder explicar qualsevol part del sistema
