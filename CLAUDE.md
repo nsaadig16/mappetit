@@ -7,7 +7,7 @@ Enunciat: requisits obligatoris A–D, N1–N3; sense mòduls opcionals.
 
 @docs/context/decisions.md
 
-Repartiment i tasques pendents: @docs/equip/README-persona-A.md @docs/equip/README-persona-B.md
+Repartiment i tasques pendents: @docs/equip/README-naim.md @docs/equip/README-edu.md
 
 ## Comandes
 
