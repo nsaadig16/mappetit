@@ -16,10 +16,12 @@ Repartiment i tasques pendents: @docs/equip/README-naim.md @docs/equip/README-ed
 
 ## Regles
 
-- L'enunciat està a docs/requisits.md
+- L'enunciat està a docs/context/requisits.md
 - Segueix les convencions de `docs/context/decisions.md`.
 - Quan es prengui una decisió de disseny nova, afegeix una fila a la taula de decisions
   (data, decisió, motiu, alternatives descartades).
 - Quan completis una tasca d'un README d'equip, marca-la amb `[x]`.
 - Mai secrets al codi: tot a `.env` / `config.py`, i afegeix la variable a `.env.example`.
 - Escriu un docstring d'una línia a cada endpoint i funció pública.
+- El report només el toquen els usuaris, tú mai.
+- Si els usuaris et demanen "Actualitza documentació", has de actualitzar segon correspongui @docs/equip/README-naim.md i @docs/equip/README-edu.md, @docs/context/decisions.md i @docs/context/requisits.md
