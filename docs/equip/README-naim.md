@@ -11,7 +11,7 @@ resiliència (N1) i proves de càrrega (N2). Les tasques estan **en ordre**: fes
    - [ ] Confirmar amb el professor que l'ús de REST Countries (cache ≤ 3 dies, només analítica derivada) és acceptable.
 4. [x] **`config.py` + `database.py`** (settings, engine async, sessió, `Base`) i `alembic/env.py` funcionant.
 5. [x] **Models d'ingesta** (`ingestion/models.py`): `countries`, `meals`, `meal_ingredients`, `area_country_map`, `etl_runs`. Primera migració (`658ec5da8dad`).
-   - [ ] Adaptar a REST Countries v5: `COUNTRIES_BASE_URL=https://api.restcountries.com` i nova variable obligatòria `COUNTRIES_API_KEY` a `config.py` i `.env.example`; clau primària `(area, cca3)` a `area_country_map` (una àrea pot ser més d'un país). Nova migració.
+   - [ ] Adaptar a REST Countries v5: clau primària `(area, cca3)` a `area_country_map` (una àrea pot ser més d'un país). Nova migració.
 6. [ ] **`http_client.py`**: timeout explícit, reintents amb backoff exponencial per a timeout/5xx/429, cap reintent per a la resta de 4xx (400/401/403/404). El 429 de REST Countries el genera Cloudflare: no llegir-ne el cos com a JSON.
 7. [ ] **`BaseETL`** (`ingestion/base.py`): crea la fila a `etl_runs`, compta *fetched/stored*, desa errors, marca l'estat final. Un ETL que falla **mai** tomba l'API.
 8. [ ] **ETL REST Countries** (v5): `GET /countries/v5?limit=100&offset={0,100,200}&response_fields=...` amb `Authorization: Bearer`, mapejar `codes.alpha_3`, `area.kilometers`, `demonyms.eng.m`, `capitals[0].name`; upsert idempotent (`ON CONFLICT` + `content_hash`).

@@ -13,6 +13,8 @@ jobs:
     env:
       DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test
       JWT_SECRET: ci-secret
+      BOOTSTRAP_ADMIN_PASSWORD: ci-admin
+      COUNTRIES_API_KEY: ci-dummy
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

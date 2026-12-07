@@ -23,9 +23,10 @@ class Settings(BaseSettings):
     bootstrap_admin_username: str = "admin"
     bootstrap_admin_password: str
 
-    # APIs externes
+        # APIs externes
     mealdb_base_url: str = "https://www.themealdb.com/api/json/v1/1"
-    countries_base_url: str = "https://restcountries.com/v3.1"
+    countries_base_url: str = "https://api.restcountries.com"
+    countries_api_key: str
     http_timeout_seconds: float = 10.0
     http_max_retries: int = 4
     mealdb_min_interval_seconds: float = 1.0
