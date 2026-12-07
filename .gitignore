@@ -11,3 +11,4 @@ frontend/dist/
 loadtest/results/*.html
 .idea/
 .vscode/
+**/*.egg-info/

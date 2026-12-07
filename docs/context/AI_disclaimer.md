@@ -6,5 +6,6 @@
 
 - Creació de l'esquelet del repositori
 - Creació del roadmap
+- Generació de documentació per a preparar futurament el informe
 
 ## Edu

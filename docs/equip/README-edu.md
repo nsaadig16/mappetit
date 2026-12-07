@@ -7,11 +7,11 @@ Les tasques estan **en ordre**: fes-les de dalt a baix.
 ## 🎯 Fins dijous 10/12 — esborrany d'arquitectura
 
 1. [ ] **Clonar el repo**, `cp .env.example .env`, `make up` i comprovar que `/health` respon.
-2. [ ] **Acord inicial amb Naïm (30 min).** Tancar el format d'error, l'embolcall analític (`data`, `meta`, `quality`) i la paginació.
+2. [x] **Acord inicial amb Naïm (30 min).** Tancar el format d'error, l'embolcall analític (`data`, `meta`, `quality`) i la paginació. → files del 2026-12-06 a `docs/context/decisions.md`.
 3. [ ] **`errors.py`**: format únic `{"error": {"code", "message", "details", "request_id"}}` i handlers per a `HTTPException`, errors de validació i excepcions no controlades.
 4. [ ] **`logging.py` + `middleware.py`**: logs JSON amb structlog, `X-Request-ID` a cada petició i a totes les seves línies de log, sense passwords ni tokens.
 5. [ ] **`pagination.py` + `envelope.py`** segons l'acord amb Naïm.
-6. [ ] **Model `users`** + migració (coordina-ho amb Naïm per no trepitjar-vos a Alembic).
+6. [ ] **Model `users`** + migració (coordina-ho amb Naïm per no trepitjar-vos a Alembic). La primera migració (taules d'ingesta, `658ec5da8dad`) és a la branca `naim` (pendent de PR a `main`): genera la de `users` a sobre quan estigui fusionada.
 7. [ ] **`auth/security.py`**: hash argon2, creació/validació de JWT d'accés i de refresc (amb `jti`).
 8. [ ] **Endpoints d'autenticació**: register (rol `user` per defecte; només un admin crea admins), login (mateix 401 per usuari o password erronis), refresh, logout (revoca el refresc).
 9. [ ] **`dependencies.py`**: `get_current_user` i `require_admin` — Naïm els necessita per a `/etl/*`.

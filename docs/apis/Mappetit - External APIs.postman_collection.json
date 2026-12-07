@@ -1,0 +1,411 @@
+{
+  "info": {
+    "_postman_id": "ba973496-c707-4470-bacf-cc12bab3faba",
+    "name": "Mappetit - External APIs",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "42613103"
+  },
+  "item": [
+    {
+      "name": "mealDB",
+      "item": [
+        {
+          "name": "errors",
+          "item": [
+            {
+              "name": "error_id",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{mealdb_base}}/lookup.php?i=999",
+                  "host": [
+                    "{{mealdb_base}}"
+                  ],
+                  "path": [
+                    "lookup.php"
+                  ],
+                  "query": [
+                    {
+                      "key": "i",
+                      "value": "999"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "error_letter",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{mealdb_base}}/search.php?f=x",
+                  "host": [
+                    "{{mealdb_base}}"
+                  ],
+                  "path": [
+                    "search.php"
+                  ],
+                  "query": [
+                    {
+                      "key": "f",
+                      "value": "x"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "get_by_letter",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mealdb_base}}/search.php?f=a",
+              "host": [
+                "{{mealdb_base}}"
+              ],
+              "path": [
+                "search.php"
+              ],
+              "query": [
+                {
+                  "key": "f",
+                  "value": "a"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get_52722",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mealdb_base}}/lookup.php?i=52772",
+              "host": [
+                "{{mealdb_base}}"
+              ],
+              "path": [
+                "lookup.php"
+              ],
+              "query": [
+                {
+                  "key": "i",
+                  "value": "52772"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get_country_list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mealdb_base}}/list.php?a=list",
+              "host": [
+                "{{mealdb_base}}"
+              ],
+              "path": [
+                "list.php"
+              ],
+              "query": [
+                {
+                  "key": "a",
+                  "value": "list"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get_food_category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mealdb_base}}/list.php?c=list",
+              "host": [
+                "{{mealdb_base}}"
+              ],
+              "path": [
+                "list.php"
+              ],
+              "query": [
+                {
+                  "key": "c",
+                  "value": "list"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "RESTcountries",
+      "item": [
+        {
+          "name": "errors",
+          "item": [
+            {
+              "name": "no_auth",
+              "request": {
+                "auth": {
+                  "type": "noauth"
+                },
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{rc_base}}/countries/v5?limit=100&offset=0&response_fields=codes.alpha_3,names.common,names.official,region,subregion,population,area.kilometers,landlocked,borders,demonyms,capitals",
+                  "host": [
+                    "{{rc_base}}"
+                  ],
+                  "path": [
+                    "countries",
+                    "v5"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "100"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "response_fields",
+                      "value": "codes.alpha_3,names.common,names.official,region,subregion,population,area.kilometers,landlocked,borders,demonyms,capitals"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "limit_at_0",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{rc_base}}/countries/v5?limit=0",
+                  "host": [
+                    "{{rc_base}}"
+                  ],
+                  "path": [
+                    "countries",
+                    "v5"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "0"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "limit_higher_100",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{rc_base}}/countries/v5?limit=200",
+                  "host": [
+                    "{{rc_base}}"
+                  ],
+                  "path": [
+                    "countries",
+                    "v5"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "200"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "non_existent",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{rc_base}}/countries/v5/blablabla/abc",
+                  "host": [
+                    "{{rc_base}}"
+                  ],
+                  "path": [
+                    "countries",
+                    "v5",
+                    "blablabla",
+                    "abc"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "filter_without_results",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{rc_base}}/countries/v5/code?q=ZZZ",
+                  "host": [
+                    "{{rc_base}}"
+                  ],
+                  "path": [
+                    "countries",
+                    "v5",
+                    "code"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "ZZZ"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "get_list_countries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{rc_base}}/countries/v5?limit=1&pretty=1",
+              "host": [
+                "{{rc_base}}"
+              ],
+              "path": [
+                "countries",
+                "v5"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "1"
+                },
+                {
+                  "key": "pretty",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ETL",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{rc_base}}/countries/v5?limit=100&offset=0&response_fields=codes.alpha_3,names.common,names.official,region,subregion,population,area.kilometers,landlocked,borders,demonyms,capitals",
+              "host": [
+                "{{rc_base}}"
+              ],
+              "path": [
+                "countries",
+                "v5"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "100"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "response_fields",
+                  "value": "codes.alpha_3,names.common,names.official,region,subregion,population,area.kilometers,landlocked,borders,demonyms,capitals"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get_by_code",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{rc_base}}/countries/v5/code?q=ESP",
+              "host": [
+                "{{rc_base}}"
+              ],
+              "path": [
+                "countries",
+                "v5",
+                "code"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "ESP"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "get_by_property",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{rc_base}}/countries/v5/landlocked/true",
+              "host": [
+                "{{rc_base}}"
+              ],
+              "path": [
+                "countries",
+                "v5",
+                "landlocked",
+                "true"
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{rc_key}}",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ]
+}

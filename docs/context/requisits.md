@@ -20,7 +20,7 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 ### A1. APIs
 - [ ] Mínim dues APIs públiques de domini o estructura diferent (TheMealDB + REST Countries)
 - [ ] Parella registrada a la taula de grups (no repetida per cap altre equip)
-- [ ] Documentat per a cada API: límit de peticions, si cal clau, si les condicions permeten guardar dades → justifica la freqüència d'ingesta
+- [x] Documentat per a cada API: límit de peticions, si cal clau, si les condicions permeten guardar dades → justifica la freqüència d'ingesta [`docs/apis/README.md`] (pendent confirmar l'ús de REST Countries amb el professor)
 
 ### A2. Capa d'ingesta (DISL) — un ETL per API [`ingestion/`]
 - [ ] Descarrega, normalitza i neteja les dades
