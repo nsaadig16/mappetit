@@ -24,7 +24,7 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 
 ### A2. Capa d'ingesta (DISL) — un ETL per API [`ingestion/`]
 - [ ] Descarrega, normalitza i neteja les dades
-- [ ] Idempotent: executar-lo dos cops no crea duplicats
+- [ ] Idempotent: executar-lo dos cops no crea duplicats (upsert per `_id` a MongoDB)
 - [ ] Respecta el límit de peticions de la font
 - [ ] Guarda només la part rellevant de les dades crues
 - [ ] Registra cada execució: inici, fi, registres descarregats, registres guardats, errors

@@ -12,7 +12,8 @@ Repartiment i tasques pendents: @docs/equip/README-naim.md @docs/equip/README-ed
 ## Comandes
 
 - Arrencar: `make up` · tests: `make test` · lint: `make lint`
-- Migració nova: `make revision m="..."` i després `make migrate`
+- BD: `make mongo-shell` (consola de MongoDB) · `make rs-status` (estat del replica set)
+- Índexs nous: afegir-los a `INDEXES` del `models.py` corresponent (es creen en arrencar)
 
 ## Regles
 

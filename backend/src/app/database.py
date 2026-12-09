@@ -1,51 +1,59 @@
-"""Connexió a PostgreSQL: engine async, sessions i classe base dels models."""
+"""Connexió a MongoDB (replica set): client async, accés a la BD i creació d'índexs."""
 import asyncio
-from collections.abc import AsyncIterator
 
-from sqlalchemy import MetaData, text
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase
+from pymongo import AsyncMongoClient, IndexModel
+from pymongo.asynchronous.database import AsyncDatabase
+from pymongo.errors import PyMongoError
 
 from app.config import settings
 
-NAMING_CONVENTION = {
-    "ix": "ix_%(column_0_label)s",
-    "uq": "uq_%(table_name)s_%(column_0_name)s",
-    "ck": "ck_%(table_name)s_%(constraint_name)s",
-    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
-    "pk": "pk_%(table_name)s",
-}
-
-
-class Base(DeclarativeBase):
-    """Classe base de tots els models."""
-
-    metadata = MetaData(naming_convention=NAMING_CONVENTION)
-
-
-engine = create_async_engine(
-    settings.database_url,
-    pool_size=10,
-    max_overflow=10,
-    pool_pre_ping=True,
+client: AsyncMongoClient = AsyncMongoClient(
+    settings.mongodb_url,
+    tz_aware=True,
+    maxPoolSize=20,
+    serverSelectionTimeoutMS=5_000,
+    # Escriptures confirmades per la majoria del replica set i lectures que no poden ser
+    # desfetes per una elecció de primari
+    w="majority",
+    readConcernLevel="majority",
+    retryWrites=True,
 )
 
-SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
+db: AsyncDatabase = client[settings.mongodb_db]
 
 
-async def get_session() -> AsyncIterator[AsyncSession]:
-    """Dependència de FastAPI: una sessió per petició, tancada en acabar."""
-    async with SessionLocal() as session:
-        yield session
+def get_db() -> AsyncDatabase:
+    """Dependència de FastAPI: retorna la BD (el client ja gestiona el pool de connexions)."""
+    return db
+
+
+def _collect_indexes() -> dict[str, list[IndexModel]]:
+    """Recull els índexs declarats a tots els mòduls de models (variable `INDEXES`)."""
+    from app.ingestion import models as ingestion_models
+
+    indexes: dict[str, list[IndexModel]] = {}
+    for module in (ingestion_models,):
+        for collection, models in module.INDEXES.items():
+            indexes.setdefault(collection, []).extend(models)
+    return indexes
+
+
+async def init_db() -> None:
+    """Crea els índexs de totes les col·leccions (idempotent; substitueix les migracions)."""
+    for collection, models in _collect_indexes().items():
+        await db[collection].create_indexes(models)
 
 
 async def check_database(timeout: float = 2.0) -> bool:
-    """Retorna True si la BD respon dins del temps límit (per a GET /health)."""
+    """Retorna True si el replica set respon dins del temps límit (per a GET /health)."""
     try:
         async with asyncio.timeout(timeout):
-            async with engine.connect() as conn:
-                await conn.execute(text("SELECT 1"))
+            await client.admin.command("ping")
         return True
-    except (SQLAlchemyError, OSError, TimeoutError):
+    except (PyMongoError, OSError, TimeoutError):
         return False
+
+
+async def close_db() -> None:
+    """Tanca el client en aturar l'aplicació."""
+    await client.close()

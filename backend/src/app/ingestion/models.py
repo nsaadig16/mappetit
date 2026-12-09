@@ -1,137 +1,109 @@
-"""Taules countries, meals, meal_ingredients, area_country_map, etl_runs."""
+"""Col·leccions countries, meals, area_country_map i etl_runs (documents i índexs)."""
 from datetime import datetime
+from typing import Literal
 
-from sqlalchemy import (
-    BigInteger,
-    CheckConstraint,
-    DateTime,
-    Float,
-    ForeignKey,
-    Index,
-    Integer,
-    String,
-    Text,
-    func,
-)
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from pydantic import BaseModel, ConfigDict, Field
+from pymongo import ASCENDING, DESCENDING, IndexModel
 
-from app.database import Base
+# Noms de les col·leccions (un sol lloc per no escriure'ls a mà)
+COUNTRIES = "countries"
+MEALS = "meals"
+AREA_COUNTRY_MAP = "area_country_map"
+ETL_RUNS = "etl_runs"
+
+EtlSource = Literal["mealdb", "countries"]
+EtlTrigger = Literal["scheduled", "manual"]
+EtlStatus = Literal["running", "success", "failed"]
+MappingMethod = Literal["demonym", "manual"]
 
 
-class Country(Base):
-    """País de REST Countries, identificat pel codi ISO cca3."""
+class Document(BaseModel):
+    """Base dels documents: permet construir-los amb `_id` o amb el nom del camp."""
 
-    __tablename__ = "countries"
-
-    cca3: Mapped[str] = mapped_column(String(3), primary_key=True)
-    name_common: Mapped[str] = mapped_column(String(100))
-    name_official: Mapped[str] = mapped_column(String(200))
-    region: Mapped[str | None] = mapped_column(String(50))
-    subregion: Mapped[str | None] = mapped_column(String(80))
-    population: Mapped[int] = mapped_column(BigInteger, default=0)
-    area: Mapped[float | None] = mapped_column(Float)
-    landlocked: Mapped[bool] = mapped_column(default=False)
-    borders: Mapped[list[str]] = mapped_column(ARRAY(String(3)), default=list)
-    demonym: Mapped[str | None] = mapped_column(String(80))
-    capital: Mapped[str | None] = mapped_column(String(100))
-    languages: Mapped[dict | None] = mapped_column(JSONB)
-
-    content_hash: Mapped[str] = mapped_column(String(64))
-    first_seen_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-
-    __table_args__ = (Index(None, "region"),)
+    model_config = ConfigDict(populate_by_name=True)
 
 
-class Meal(Base):
-    """Recepta de TheMealDB (només els camps rellevants per a l'analítica)."""
+class Country(Document):
+    """País de REST Countries; `_id` és el codi ISO cca3."""
 
-    __tablename__ = "meals"
+    cca3: str = Field(alias="_id", min_length=3, max_length=3)
+    name_common: str
+    name_official: str
+    region: str | None = None
+    subregion: str | None = None
+    population: int = 0
+    area: float | None = None
+    landlocked: bool = False
+    borders: list[str] = Field(default_factory=list)
+    demonym: str | None = None
+    capital: str | None = None
+    languages: dict[str, str] | None = None
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
-    name: Mapped[str] = mapped_column(String(200))
-    category: Mapped[str | None] = mapped_column(String(50))
-    area: Mapped[str | None] = mapped_column(String(50))
-    thumbnail_url: Mapped[str | None] = mapped_column(String(300))
-    tags: Mapped[list[str]] = mapped_column(ARRAY(String(50)), default=list)
+    content_hash: str
+    first_seen_at: datetime | None = None
+    updated_at: datetime | None = None
 
-    content_hash: Mapped[str] = mapped_column(String(64))
-    # first_seen_at només s'omple en inserir (base de /analytics/catalog/growth)
-    first_seen_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+
+class MealIngredient(BaseModel):
+    """Ingredient normalitzat (minúscules, sense espais sobrants) incrustat a la recepta."""
+
+    name: str
+    measure: str | None = None
+
+
+class Meal(Document):
+    """Recepta de TheMealDB (només els camps rellevants); `_id` és l'idMeal de la font."""
+
+    id: int = Field(alias="_id")
+    name: str
+    category: str | None = None
+    area: str | None = None
+    thumbnail_url: str | None = None
+    tags: list[str] = Field(default_factory=list)
+    ingredients: list[MealIngredient] = Field(default_factory=list)
+
+    content_hash: str
+    # first_seen_at només s'omple en inserir ($setOnInsert, base de /analytics/catalog/growth)
+    first_seen_at: datetime | None = None
     # last_seen_at s'actualitza a cada execució de l'ETL
-    last_seen_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-
-    ingredients: Mapped[list["MealIngredient"]] = relationship(
-        back_populates="meal", cascade="all, delete-orphan", passive_deletes=True
-    )
-
-    __table_args__ = (
-        Index(None, "area"),
-        Index(None, "category"),
-    )
+    last_seen_at: datetime | None = None
 
 
-class MealIngredient(Base):
-    """Ingredient normalitzat (minúscules, sense espais sobrants) d'una recepta."""
+class AreaCountryMap(Document):
+    """Pont strArea (TheMealDB) -> cca3 (REST Countries); una àrea pot tenir més d'un país."""
 
-    __tablename__ = "meal_ingredients"
-
-    meal_id: Mapped[int] = mapped_column(
-        ForeignKey("meals.id", ondelete="CASCADE"), primary_key=True
-    )
-    ingredient: Mapped[str] = mapped_column(String(100), primary_key=True)
-    measure: Mapped[str | None] = mapped_column(String(100))
-
-    meal: Mapped[Meal] = relationship(back_populates="ingredients")
-
-    __table_args__ = (Index(None, "ingredient"),)
+    area: str
+    cca3: str | None = None
+    method: MappingMethod = "demonym"
 
 
-class AreaCountryMap(Base):
-    """Pont entre strArea de TheMealDB i cca3 de REST Countries."""
+class EtlRun(Document):
+    """Registre d'una execució d'ETL: inici, fi, comptadors i error. `_id` és un ObjectId."""
 
-    __tablename__ = "area_country_map"
-
-    area: Mapped[str] = mapped_column(String(50), primary_key=True)
-    cca3: Mapped[str | None] = mapped_column(
-        ForeignKey("countries.cca3", ondelete="SET NULL")
-    )
-    method: Mapped[str] = mapped_column(String(10), default="demonym")
-
-    __table_args__ = (
-        CheckConstraint("method IN ('demonym', 'manual')", name="method"),
-    )
+    id: str | None = Field(default=None, alias="_id")
+    source: EtlSource
+    trigger: EtlTrigger = "scheduled"
+    status: EtlStatus = "running"
+    started_at: datetime
+    finished_at: datetime | None = None
+    fetched: int = 0
+    stored: int = 0
+    error: str | None = None
 
 
-class EtlRun(Base):
-    """Registre d'una execució d'ETL: inici, fi, comptadors i error."""
-
-    __tablename__ = "etl_runs"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    source: Mapped[str] = mapped_column(String(20))
-    trigger: Mapped[str] = mapped_column(String(10), default="scheduled")
-    status: Mapped[str] = mapped_column(String(10), default="running")
-    started_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    fetched: Mapped[int] = mapped_column(Integer, default=0)
-    stored: Mapped[int] = mapped_column(Integer, default=0)
-    error: Mapped[str | None] = mapped_column(Text)
-
-    __table_args__ = (
-        CheckConstraint("source IN ('mealdb', 'countries')", name="source"),
-        CheckConstraint("trigger IN ('scheduled', 'manual')", name="trigger"),
-        CheckConstraint("status IN ('running', 'success', 'failed')", name="status"),
-        Index(None, "source", "started_at"),
-    )
+# Índexs per col·lecció; database.init_db() els crea a l'arrencada (create_indexes és idempotent)
+INDEXES: dict[str, list[IndexModel]] = {
+    COUNTRIES: [IndexModel([("region", ASCENDING)])],
+    MEALS: [
+        IndexModel([("area", ASCENDING)]),
+        IndexModel([("category", ASCENDING)]),
+        # Índex multiclau sobre l'array incrustat: top d'ingredients i Jaccard
+        IndexModel([("ingredients.name", ASCENDING)]),
+        IndexModel([("first_seen_at", ASCENDING)]),
+    ],
+    AREA_COUNTRY_MAP: [
+        IndexModel([("area", ASCENDING), ("cca3", ASCENDING)], unique=True),
+        IndexModel([("cca3", ASCENDING)]),
+    ],
+    ETL_RUNS: [IndexModel([("source", ASCENDING), ("started_at", DESCENDING)])],
+}

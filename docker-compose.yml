@@ -1,17 +1,47 @@
 name: mappetit
 
 services:
-  db:
-    image: postgres:17
-    env_file: .env
+  # Replica set de MongoDB amb 3 nodes (rs0): replicació i failover automàtic.
+  # mongo1 inicia el replica set al seu healthcheck la primera vegada (rs.initiate) i només
+  # passa a healthy quan hi ha un primari elegit.
+  mongo1:
+    image: mongo:8
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - mongo1data:/data/db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - >-
+          let ok = false;
+          try { ok = rs.status().members.some(m => m.state === 1) }
+          catch (e) { rs.initiate({_id: 'rs0', members: [
+            {_id: 0, host: 'mongo1:27017', priority: 2},
+            {_id: 1, host: 'mongo2:27017'},
+            {_id: 2, host: 'mongo3:27017'}]}) }
+          quit(ok ? 0 : 1)
       interval: 5s
-      retries: 10
+      start_period: 10s
+      retries: 20
+    depends_on: [mongo2, mongo3]
     networks: [internal]
-    ports: ["5432:5432"]
+
+  mongo2:
+    image: mongo:8
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo2data:/data/db
+    networks: [internal]
+
+  mongo3:
+    image: mongo:8
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo3data:/data/db
+    networks: [internal]
 
   redis:
     image: redis:7
@@ -20,11 +50,10 @@ services:
   backend:
     build: ./backend
     volumes:
-      - ./backend/alembic:/app/alembic
       - ./backend/src:/app/src
     env_file: .env
     depends_on:
-      db: { condition: service_healthy }
+      mongo1: { condition: service_healthy }
       redis: { condition: service_started }
     ports: ["8000:8000"]
     networks: [internal, egress]
@@ -36,10 +65,12 @@ services:
   #   networks: [internal]
 
 networks:
-  internal:      # BD, Redis i backend; sense sortida a internet
+  internal:      # Mongo, Redis i backend; sense sortida a internet
     internal: true
   egress:        # només el backend; és la xarxa que es talla a la demo de fallada
     driver: bridge
 
 volumes:
-  pgdata:
+  mongo1data:
+  mongo2data:
+  mongo3data:
