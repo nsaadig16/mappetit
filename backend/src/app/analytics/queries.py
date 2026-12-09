@@ -1,1 +1,1 @@
-"""Consultes SQL/ORM que alimenten service.py."""
+"""Pipelines d'agregació de MongoDB que alimenten service.py."""

@@ -1,1 +1,1 @@
-"""Taula request_log."""
+"""Col·lecció request_log."""

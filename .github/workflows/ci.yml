@@ -3,20 +3,22 @@ on: workflow_dispatch
 jobs:
   test:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env: { POSTGRES_USER: test, POSTGRES_PASSWORD: test, POSTGRES_DB: test }
-        ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     defaults: { run: { working-directory: backend } }
     env:
-      DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test
+      MONGODB_URL: mongodb://localhost:27017/?replicaSet=rs0&directConnection=true
+      MONGODB_DB: test
       JWT_SECRET: ci-secret
       BOOTSTRAP_ADMIN_PASSWORD: ci-admin
       COUNTRIES_API_KEY: ci-dummy
     steps:
       - uses: actions/checkout@v4
+      # Replica set d'un sol node (els serveis de GitHub Actions no permeten passar --replSet)
+      - name: Start MongoDB replica set
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:8 --replSet rs0 --bind_ip_all
+          until docker exec mongo mongosh --quiet --eval "db.adminCommand('ping').ok"; do sleep 1; done
+          docker exec mongo mongosh --quiet --eval "rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]})"
+          until docker exec mongo mongosh --quiet --eval "rs.isMaster().ismaster" | grep -q true; do sleep 1; done
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -e ".[dev]"

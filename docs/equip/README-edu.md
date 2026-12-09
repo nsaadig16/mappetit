@@ -11,7 +11,7 @@ Les tasques estan **en ordre**: fes-les de dalt a baix.
 3. [ ] **`errors.py`**: format únic `{"error": {"code", "message", "details", "request_id"}}` i handlers per a `HTTPException`, errors de validació i excepcions no controlades.
 4. [ ] **`logging.py` + `middleware.py`**: logs JSON amb structlog, `X-Request-ID` a cada petició i a totes les seves línies de log, sense passwords ni tokens.
 5. [ ] **`pagination.py` + `envelope.py`** segons l'acord amb Naïm.
-6. [ ] **Model `users`** + migració (coordina-ho amb Naïm per no trepitjar-vos a Alembic). La primera migració (taules d'ingesta, `658ec5da8dad`) és a la branca `naim` (pendent de PR a `main`): genera la de `users` a sobre quan estigui fusionada.
+6. [ ] **Model `users`** (`users/models.py`): document Pydantic + `INDEXES` amb `username` únic; registra el mòdul a `database._collect_indexes()`. Ja no hi ha Alembic: la BD és MongoDB (replica set de 3 nodes, vegeu les decisions del 2026-12-09). Els IDs són `ObjectId` (en text a l'API).
 7. [ ] **`auth/security.py`**: hash argon2, creació/validació de JWT d'accés i de refresc (amb `jti`).
 8. [ ] **Endpoints d'autenticació**: register (rol `user` per defecte; només un admin crea admins), login (mateix 401 per usuari o password erronis), refresh, logout (revoca el refresc).
 9. [ ] **`dependencies.py`**: `get_current_user` i `require_admin` — Naïm els necessita per a `/etl/*`.
@@ -25,7 +25,7 @@ Les tasques estan **en ordre**: fes-les de dalt a baix.
 14. [ ] **Registre d'ús** (`request_log` des del middleware) i endpoints `/admin/usage` i `/admin/raw/{table}`.
 15. [ ] **Crear el frontend** (veure `frontend/README.md`): React + Vite + TanStack Query + Recharts. Client Axios amb interceptor que renova el token en rebre un 401.
 16. [ ] **Pantalles d'usuari**: registre, login, dashboard amb resums i **gràfics superposats** de les dues fonts.
-17. [ ] **Dockerfile del frontend** (node build + nginx) i activar el servei a `docker-compose.yml`. Comprovar que `make up` aixeca tot des d'un clon net.
+17. [ ] **Dockerfile del frontend** (node build + nginx) i activar el servei a `docker-compose.yml`. Comprovar que `make up` aixeca tot des d'un clon net (inclòs el replica set de MongoDB).
 
 ## 🎯 Fins dilluns 21/12 — lliurament
 

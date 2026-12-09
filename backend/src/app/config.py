@@ -9,8 +9,9 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    # BD i Redis
-    database_url: str
+    # BD (MongoDB replica set) i Redis
+    mongodb_url: str
+    mongodb_db: str = "mappetit"
     redis_url: str = "redis://redis:6379/0"
 
     # JWT
@@ -23,7 +24,7 @@ class Settings(BaseSettings):
     bootstrap_admin_username: str = "admin"
     bootstrap_admin_password: str
 
-        # APIs externes
+    # APIs externes
     mealdb_base_url: str = "https://www.themealdb.com/api/json/v1/1"
     countries_base_url: str = "https://api.restcountries.com"
     countries_api_key: str
