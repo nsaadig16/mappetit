@@ -1,0 +1,64 @@
+flowchart LR
+    user(["Usuari"])
+    admin(["Administrador"])
+
+    subgraph compose["Docker Compose"]
+        direction LR
+
+        fe["Frontend<br/>React + Vite + TanStack Query + Recharts<br/>servit per nginx"]
+
+        subgraph api["API REST · FastAPI"]
+            direction TB
+            mw["Middleware<br/>X-Request-ID · logs JSON amb structlog<br/>registre d'ús · CORS restringit"]
+            auth["Autenticació<br/>register · login · refresh · logout<br/>JWT d'accés i de refresc · argon2"]
+            users["Usuaris<br/>CRUD · canvi de rol · soft delete"]
+            analytics["Analítica B2<br/>coverage · ingredients/top · landlocked-seafood<br/>similarity · neighbours · correlation<br/>catalog/categories · catalog/growth<br/>embolcall data · meta · quality"]
+            etlr["ETL manual A3<br/>POST /etl/{source}/run · results · history<br/>només admin"]
+            adm["Administració<br/>/admin/usage · /admin/raw"]
+            health["Salut<br/>GET /health: BD i cada font"]
+        end
+
+        subgraph disl["DISL · capa d'ingesta"]
+            direction TB
+            sched["Scheduler<br/>APScheduler"]
+            base["BaseETL<br/>registra cada execució a etl_runs<br/>fetched · stored · errors"]
+            etlm["ETL TheMealDB<br/>search.php?f=a..z · ~1 petició/s"]
+            etlc["ETL REST Countries v5<br/>paginat · cache màx. 3 dies"]
+            mapping["Mapeig strArea a cca3<br/>demònims + excepcions manuals"]
+            http["http_client<br/>timeout explícit<br/>reintents amb backoff: timeout, 5xx, 429"]
+        end
+
+        subgraph mongo["MongoDB · replica set rs0"]
+            direction TB
+            p[("Primari")]
+            s1[("Secundari 1")]
+            s2[("Secundari 2")]
+            cols["Col·leccions<br/>users · countries · meals amb ingredients incrustats<br/>area_country_map · etl_runs · request_log"]
+        end
+    end
+
+    subgraph ext["APIs públiques externes"]
+        mealdb["TheMealDB<br/>clau de test 1"]
+        rc["REST Countries v5<br/>Bearer · 1.000 peticions/mes"]
+    end
+
+
+    user -->|HTTPS| fe
+    admin -->|HTTPS| fe
+    fe -->|"HTTP + JSON · JWT"| mw
+    mw --> auth & users & analytics & etlr & adm & health
+
+    etlr -->|"202 + run_id, tasca en segon pla"| base
+    sched -->|periòdic| base
+    base --> etlm & etlc
+    etlm --> mapping
+    etlm --> http
+    etlc --> http
+    http -->|HTTPS| mealdb
+    http -->|HTTPS| rc
+
+    auth & users & analytics & adm & health -->|AsyncMongoClient| p
+    base -->|"upsert idempotent"| p
+    p -.->|replicació| s1
+    p -.->|replicació| s2
+    p --- cols
