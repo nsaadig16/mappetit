@@ -1,4 +1,4 @@
-.PHONY: up down logs build test lint migrate revision context cut-internet restore-internet loadtest
+.PHONY: up down logs build test lint mongo-shell rs-status context cut-internet restore-internet loadtest
 
 up:
 	docker compose up -d --build
@@ -15,11 +15,11 @@ test:
 lint:
 	docker compose run --rm backend ruff check src tests
 
-migrate:
-	docker compose run --rm backend alembic upgrade head
+mongo-shell:
+	docker compose exec mongo1 mongosh "mongodb://mongo1:27017,mongo2:27017,mongo3:27017/mappetit?replicaSet=rs0"
 
-revision:
-	docker compose run --rm backend alembic revision --autogenerate -m "$(m)"
+rs-status:
+	docker compose exec mongo1 mongosh --quiet --eval "rs.status().members.map(m => m.name + ' ' + m.stateStr)"
 
 cut-internet:
 	docker network disconnect mappetit_egress mappetit-backend-1
