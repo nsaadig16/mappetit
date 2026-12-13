@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.auth.router import router as auth_router
 from app.database import close_db, init_db
 from app.errors import RegisterExceptionHandlers
 
@@ -18,6 +19,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="mappetit API", version="0.1.0", lifespan=lifespan)
 RegisterExceptionHandlers(app)
+app.include_router(auth_router)
 
 
 @app.get("/health")

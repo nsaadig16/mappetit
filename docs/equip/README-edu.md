@@ -13,8 +13,8 @@ Les tasques estan **en ordre**: fes-les de dalt a baix.
 5. [ ] **`pagination.py` + `envelope.py`** segons l'acord amb Naïm.
 6. [x] **Model `users`** (`users/models.py`): document Pydantic + `INDEXES` amb `username` únic; registra el mòdul a `database._collect_indexes()`. Ja no hi ha Alembic: la BD és MongoDB (replica set de 3 nodes, vegeu les decisions del 2026-12-09). Els IDs són `ObjectId` (en text a l'API).
 7. [x] **`auth/security.py`**: hash argon2, creació/validació de JWT d'accés i de refresc (amb `jti`).
-8. [ ] **Endpoints d'autenticació**: register (rol `user` per defecte; només un admin crea admins), login (mateix 401 per usuari o password erronis), refresh, logout (revoca el refresc).
-9. [ ] **`dependencies.py`**: `get_current_user` i `require_admin` — Naïm els necessita per a `/etl/*`.
+8. [x] **Endpoints d'autenticació**: register (rol `user` per defecte; només un admin crea admins), login (mateix 401 per usuari o password erronis), refresh, logout (revoca el refresc).
+9. [x] **`dependencies.py`**: `get_current_user` i `require_admin` — Naïm els necessita per a `/etl/*`.
 10. [ ] **Admin inicial** creat a l'arrencada des de `BOOTSTRAP_ADMIN_*`.
 11. [ ] Ajudar Naïm amb el diagrama d'arquitectura i la llista de funcionalitats.
 

@@ -29,11 +29,12 @@ def get_db() -> AsyncDatabase:
 
 def _collect_indexes() -> dict[str, list[IndexModel]]:
     """Recull els índexs declarats a tots els mòduls de models (variable `INDEXES`)."""
+    from app.auth import models as auth_models
     from app.ingestion import models as ingestion_models
     from app.users import models as users_models
 
     indexes: dict[str, list[IndexModel]] = {}
-    for module in (ingestion_models, users_models):
+    for module in (ingestion_models, users_models, auth_models):
         for collection, models in module.INDEXES.items():
             indexes.setdefault(collection, []).extend(models)
     return indexes
