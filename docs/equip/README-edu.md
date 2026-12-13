@@ -6,9 +6,9 @@ Les tasques estan **en ordre**: fes-les de dalt a baix.
 
 ## 🎯 Fins dijous 10/12 — esborrany d'arquitectura
 
-1. [ ] **Clonar el repo**, `cp .env.example .env`, `make up` i comprovar que `/health` respon.
+1. [x] **Clonar el repo**, `cp .env.example .env`, `make up` i comprovar que `/health` respon.
 2. [x] **Acord inicial amb Naïm (30 min).** Tancar el format d'error, l'embolcall analític (`data`, `meta`, `quality`) i la paginació. → files del 2026-12-06 a `docs/context/decisions.md`.
-3. [ ] **`errors.py`**: format únic `{"error": {"code", "message", "details", "request_id"}}` i handlers per a `HTTPException`, errors de validació i excepcions no controlades.
+3. [x] **`errors.py`**: format únic `{"error": {"code", "message", "details", "request_id"}}` i handlers per a `HTTPException`, errors de validació i excepcions no controlades.
 4. [ ] **`logging.py` + `middleware.py`**: logs JSON amb structlog, `X-Request-ID` a cada petició i a totes les seves línies de log, sense passwords ni tokens.
 5. [ ] **`pagination.py` + `envelope.py`** segons l'acord amb Naïm.
 6. [ ] **Model `users`** (`users/models.py`): document Pydantic + `INDEXES` amb `username` únic; registra el mòdul a `database._collect_indexes()`. Ja no hi ha Alembic: la BD és MongoDB (replica set de 3 nodes, vegeu les decisions del 2026-12-09). Els IDs són `ObjectId` (en text a l'API).
