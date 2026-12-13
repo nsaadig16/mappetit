@@ -5,29 +5,29 @@ from fastapi.testclient import TestClient
 from app.errors import AppError, ErrorCode, RegisterExceptionHandlers
 
 # App de prova amb un endpoint per a cada tipus d'error.
-test_app = FastAPI()
-RegisterExceptionHandlers(test_app)
+error_app = FastAPI()
+RegisterExceptionHandlers(error_app)
 
 
-@test_app.get("/needs-int")
+@error_app.get("/needs-int")
 async def needs_int(limit: int):
     """Falla la validació si limit no és un enter."""
     return {}
 
 
-@test_app.get("/app-error")
+@error_app.get("/app-error")
 async def app_error():
     """Llança un AppError amb codi propi."""
     raise AppError(401, ErrorCode.INVALID_CREDENTIALS, "Invalid credentials")
 
 
-@test_app.get("/boom")
+@error_app.get("/boom")
 async def boom():
     """Error no previst."""
     return 1 / 0
 
 
-client = TestClient(test_app, raise_server_exceptions=False)
+client = TestClient(error_app, raise_server_exceptions=False)
 
 
 def test_not_found():
