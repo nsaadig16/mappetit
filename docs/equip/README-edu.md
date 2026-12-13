@@ -11,7 +11,7 @@ Les tasques estan **en ordre**: fes-les de dalt a baix.
 3. [x] **`errors.py`**: format únic `{"error": {"code", "message", "details", "request_id"}}` i handlers per a `HTTPException`, errors de validació i excepcions no controlades.
 4. [ ] **`logging.py` + `middleware.py`**: logs JSON amb structlog, `X-Request-ID` a cada petició i a totes les seves línies de log, sense passwords ni tokens.
 5. [ ] **`pagination.py` + `envelope.py`** segons l'acord amb Naïm.
-6. [ ] **Model `users`** (`users/models.py`): document Pydantic + `INDEXES` amb `username` únic; registra el mòdul a `database._collect_indexes()`. Ja no hi ha Alembic: la BD és MongoDB (replica set de 3 nodes, vegeu les decisions del 2026-12-09). Els IDs són `ObjectId` (en text a l'API).
+6. [x] **Model `users`** (`users/models.py`): document Pydantic + `INDEXES` amb `username` únic; registra el mòdul a `database._collect_indexes()`. Ja no hi ha Alembic: la BD és MongoDB (replica set de 3 nodes, vegeu les decisions del 2026-12-09). Els IDs són `ObjectId` (en text a l'API).
 7. [ ] **`auth/security.py`**: hash argon2, creació/validació de JWT d'accés i de refresc (amb `jti`).
 8. [ ] **Endpoints d'autenticació**: register (rol `user` per defecte; només un admin crea admins), login (mateix 401 per usuari o password erronis), refresh, logout (revoca el refresc).
 9. [ ] **`dependencies.py`**: `get_current_user` i `require_admin` — Naïm els necessita per a `/etl/*`.
