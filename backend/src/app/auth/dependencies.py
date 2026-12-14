@@ -1,9 +1,10 @@
 """get_current_user, require_admin."""
 from typing import Any
 
+import structlog
 from bson import ObjectId
 from bson.errors import InvalidId
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -15,6 +16,7 @@ from app.users.models import USERS
 _bearer = HTTPBearer(auto_error=False)
 
 async def get_optional_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: AsyncDatabase = Depends(get_db),
 ) -> dict[str, Any] | None:
@@ -29,6 +31,9 @@ async def get_optional_user(
         user = None
     if user is None:
         raise AppError(401, ErrorCode.INVALID_CREDENTIALS, "Invalid token", headers={"WWW-Authenticate": "Bearer"})
+    # user_id a tots els logs d'aquesta petició (i a la línia final del middleware via request.state)
+    request.state.user_id = str(user["_id"])
+    structlog.contextvars.bind_contextvars(user_id=request.state.user_id)
     return user
 
 async def get_current_user(user: dict[str, Any] | None = Depends(get_optional_user)) -> dict[str, Any]:

@@ -42,15 +42,19 @@ STATUS_TO_CODE: dict[int, ErrorCode] = {
 }
 
 def error_response(request: Request, status_code: int, code: ErrorCode, message: str, details: Any = None, headers: dict[str, str] | None = None) -> JSONResponse:
+    request_id = getattr(request.state, "request_id", None)
     body = {
         "error": {
             "code": code,
             "message": message,
             "details": details,
-            "request_id": getattr(request.state, "request_id", None),
+            "request_id": request_id,
         }
     }
-    return JSONResponse(status_code=status_code, content=body,headers=headers)
+    if request_id:
+        # Els 500 no passen pel middleware: la capçalera s'afegeix aquí perquè hi sigui sempre
+        headers = {**(headers or {}), "X-Request-ID": request_id}
+    return JSONResponse(status_code=status_code, content=body, headers=headers)
 
 def RegisterExceptionHandlers(app):
     """Registra tots els gestors d'errors a l'app."""

@@ -9,14 +9,14 @@ Les tasques estan **en ordre**: fes-les de dalt a baix.
 1. [x] **Clonar el repo**, `cp .env.example .env`, `make up` i comprovar que `/health` respon.
 2. [x] **Acord inicial amb Naïm (30 min).** Tancar el format d'error, l'embolcall analític (`data`, `meta`, `quality`) i la paginació. → files del 2026-12-06 a `docs/context/decisions.md`.
 3. [x] **`errors.py`**: format únic `{"error": {"code", "message", "details", "request_id"}}` i handlers per a `HTTPException`, errors de validació i excepcions no controlades.
-4. [ ] **`logging.py` + `middleware.py`**: logs JSON amb structlog, `X-Request-ID` a cada petició i a totes les seves línies de log, sense passwords ni tokens.
-5. [ ] **`pagination.py` + `envelope.py`** segons l'acord amb Naïm.
+4. [x] **`logging.py` + `middleware.py`**: logs JSON amb structlog, `X-Request-ID` a cada petició i a totes les seves línies de log, sense passwords ni tokens.
+5. [x] **`pagination.py` + `envelope.py`** segons l'acord amb Naïm.
 6. [x] **Model `users`** (`users/models.py`): document Pydantic + `INDEXES` amb `username` únic; registra el mòdul a `database._collect_indexes()`. Ja no hi ha Alembic: la BD és MongoDB (replica set de 3 nodes, vegeu les decisions del 2026-12-09). Els IDs són `ObjectId` (en text a l'API).
 7. [x] **`auth/security.py`**: hash argon2, creació/validació de JWT d'accés i de refresc (amb `jti`).
 8. [x] **Endpoints d'autenticació**: register (rol `user` per defecte; només un admin crea admins), login (mateix 401 per usuari o password erronis), refresh, logout (revoca el refresc).
 9. [x] **`dependencies.py`**: `get_current_user` i `require_admin` — Naïm els necessita per a `/etl/*`.
-10. [ ] **Admin inicial** creat a l'arrencada des de `BOOTSTRAP_ADMIN_*`.
-11. [ ] Ajudar Naïm amb el diagrama d'arquitectura i la llista de funcionalitats.
+10. [x] **Admin inicial** creat a l'arrencada des de `BOOTSTRAP_ADMIN_*`.
+11. [x] Ajudar Naïm amb el diagrama d'arquitectura i la llista de funcionalitats.
 
 ## 🎯 Fins dimecres 16/12 — revisió amb el sistema funcionant
 

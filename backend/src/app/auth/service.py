@@ -96,3 +96,20 @@ async def logout(db: AsyncDatabase, refresh_token: str) -> None:
     )
     if result.matched_count == 0:
         raise _invalid_refresh()
+
+
+async def ensure_bootstrap_admin(db: AsyncDatabase) -> bool:
+    """Crea l'admin inicial (BOOTSTRAP_ADMIN_*) si encara no existeix; retorna True si l'ha creat."""
+    if await db[USERS].find_one({"username": settings.bootstrap_admin_username}):
+        return False
+    admin = User(
+        username=settings.bootstrap_admin_username,
+        password_hash=hash_password(settings.bootstrap_admin_password),
+        role="admin",
+        created_at=datetime.now(UTC),
+    )
+    try:
+        await db[USERS].insert_one(admin.model_dump(by_alias=True, exclude={"id"}))
+    except DuplicateKeyError:
+        return False  # un altre procés l'ha creat alhora: ja existeix
+    return True

@@ -57,7 +57,9 @@ def test_login_errors_are_indistinguishable(client):
     wrong_password = login(client, {"username": "alice", "password": "wrong-pass"})
     unknown_user = login(client, {"username": "nobody", "password": "wrong-pass"})
     assert wrong_password.status_code == unknown_user.status_code == 401
-    assert wrong_password.json()["error"] == unknown_user.json()["error"]
+    # Tot igual excepte el request_id, que és diferent a cada petició
+    a, b = wrong_password.json()["error"], unknown_user.json()["error"]
+    assert {**a, "request_id": None} == {**b, "request_id": None}
 
 def test_refresh_returns_new_access_token(client):
     """Un token de refresc vàlid es canvia per un token d'accés nou."""
