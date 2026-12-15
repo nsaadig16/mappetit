@@ -1,4 +1,4 @@
-"""Col·lecció users (_id, username, email, password_hash, role, created_at, deleted_at)."""
+"""users collection (_id, username, email, password_hash, role, created_at, deleted_at)."""
 from datetime import datetime
 from typing import Literal
 

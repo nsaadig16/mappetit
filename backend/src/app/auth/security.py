@@ -1,4 +1,4 @@
-"""hash/verify amb argon2, creació i validació de JWT (access + refresh amb jti)."""
+"""argon2 hash/verify, creation and validation of JWTs (access + refresh with jti)."""
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal

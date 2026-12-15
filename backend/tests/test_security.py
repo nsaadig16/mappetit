@@ -1,16 +1,10 @@
-"""auth/security.py: hash de contrasenyes i validació de tokens JWT."""
+"""auth/security.py: password hashing and JWT validation."""
 from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
 
-from app.auth.security import (
-    create_access_token,
-    create_refresh_token,
-    decode_token,
-    hash_password,
-    verify_password,
-)
+from app.auth.security import create_access_token, create_refresh_token, decode_token, hash_password, verify_password
 from app.config import settings
 from app.errors import AppError
 

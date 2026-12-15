@@ -20,8 +20,8 @@ Les tasques estan **en ordre**: fes-les de dalt a baix.
 
 ## 🎯 Fins dimecres 16/12 — revisió amb el sistema funcionant
 
-12. [ ] **Endpoints d'usuaris**: GET/PUT/DELETE `/users/{id}` (propietari o admin), GET `/users` paginat amb filtre de rol, PUT `/users/{id}/role`. Soft delete.
-13. [ ] **CORS** restringit a `CORS_ORIGINS`.
+12. [x] **Endpoints d'usuaris**: GET/PUT/DELETE `/users/{id}` (propietari o admin), GET `/users` paginat amb filtre de rol, PUT `/users/{id}/role`. Soft delete.
+13. [x] **CORS** restringit a `CORS_ORIGINS`.
 14. [ ] **Registre d'ús** (`request_log` des del middleware) i endpoints `/admin/usage` i `/admin/raw/{table}`.
 15. [ ] **Crear el frontend** (veure `frontend/README.md`): React + Vite + TanStack Query + Recharts. Client Axios amb interceptor que renova el token en rebre un 401.
 16. [ ] **Pantalles d'usuari**: registre, login, dashboard amb resums i **gràfics superposats** de les dues fonts.

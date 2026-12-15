@@ -1,4 +1,4 @@
-"""Fixtures: BD de test, client httpx AsyncClient, usuaris user/admin amb tokens."""
+"""Fixtures: test DB, app client, admin user."""
 import os
 
 os.environ["MONGODB_DB"] = "mappetit_test"
@@ -13,24 +13,24 @@ from app.database import db
 from app.main import app
 
 
+# Client of the real app (with lifespan: creates the indexes); drops the test DB at the end.
 @pytest.fixture(scope="session")
 def client():
-    """Client de l'app real (amb lifespan: crea els índexs); esborra la BD de test en acabar."""
     with TestClient(app) as test_client:
         yield test_client
         test_client.portal.call(mongo_client.drop_database, "mappetit_test")
 
+# Empties the collections before each test that uses the DB.
 @pytest.fixture(autouse=True)
 def clean_db(request):
-    """Buida les col·leccions abans de cada test que fa servir la BD."""
     if "client" in request.fixturenames:
         portal = request.getfixturevalue("client").portal
         for name in portal.call(db.list_collection_names):
             portal.call(db[name].delete_many, {})
 
+# Creates an admin directly in the DB and returns its credentials.
 @pytest.fixture
 def admin(client):
-    """Crea un admin directament a la BD i retorna les seves credencials."""
     client.portal.call(
         db.users.insert_one,
         {
