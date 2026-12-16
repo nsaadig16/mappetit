@@ -18,17 +18,19 @@ resiliència (N1) i proves de càrrega (N2). Les tasques estan **en ordre**: fes
 7. [x] **`BaseETL`** (`ingestion/base.py`): crea la fila a `etl_runs`, compta *fetched/stored*, desa errors, marca l'estat final. Un ETL que falla **mai** tomba l'API.
 8. [x] **ETL REST Countries** (v5): `GET /countries/v5?limit=100&offset={0,100,200}&response_fields=...` amb `Authorization: Bearer`, mapejar `codes.alpha_3`, `area.kilometers`, `demonyms.eng.m`, `capitals[0].name`; upsert idempotent (`update_one(..., upsert=True)` + `content_hash`).
 9. [x] **ETL TheMealDB**: `search.php?f=a..z` amb ~1 petició/s, normalitzar ingredients (minúscules, sense espais), upsert idempotent, `first_seen_at` (`$setOnInsert`) / `last_seen_at` (`$set`). `{"meals": null}` és un resultat buit, no un error.
-10. [ ] **Mapeig `strArea` → `cca3`** (`mapping.py`) per demònim + excepcions manuals; llistar les àrees no mapejades. Aprofitar `strCountry` de `list.php?a=list` i tenir en compte els gentilicis compartits ("Dominican", "Congolese"...).
+10. [x] **Mapeig `strArea` → `cca3`** (`mapping.py`) per demònim + excepcions manuals; llistar les àrees no mapejades. Aprofitar `strCountry` de `list.php?a=list` i tenir en compte els gentilicis compartits ("Dominican", "Congolese"...).
+   - Fet per gentilici + taula manual (`MANUAL_AREA_MAP`), sense `list.php?a=list`; es recalcula en acabar qualsevol dels dos ETL.
 11. [ ] **Diagrama d'arquitectura** (draw.io o Mermaid a `docs/architecture/`) i llista de funcionalitats per lliurar el 10/12.
 
 ## 🎯 Fins dimecres 16/12 — revisió amb el sistema funcionant
 
 12. [x] **Scheduler** (`scheduler.py`) amb APScheduler + endpoints A3 (`/etl/{source}/run` → 202 amb `run_id`, `/results`, `/history` paginat). Protegits amb `require_admin` de Edu.
 13. [x] **`GET /health`**: estat de la BD i de cada font (últim èxit, últim error, edat de les dades).
-14. [ ] **Analítica — funcions pures** a `analytics/service.py`: Jaccard, Spearman, agregacions. Escriu-les abans que els endpoints; les consultes, com a pipelines d'agregació a `analytics/queries.py`.
-15. [ ] **Endpoints analítics** (mínim 5, 3 creuats): `coverage`, `ingredients/top`, `landlocked-seafood`, `similarity`, `neighbours`, `correlation`, `catalog/categories`, `catalog/growth`. Validació de paràmetres, rangs de dates i paginació on toqui.
-16. [ ] **Bloc `quality`** a cada resposta: frescor per font, `degraded`, i què falta (àrees no mapejades, països sense receptes).
-17. [ ] **Documentació OpenAPI**: exemples de petició/resposta i com interpretar cada mètrica (al `description` de cada endpoint).
+14. [x] **Analítica — funcions pures** a `analytics/service.py`: Jaccard, Spearman, agregacions. Escriu-les abans que els endpoints; les consultes, com a pipelines d'agregació a `analytics/queries.py`.
+15. [x] **Endpoints analítics** (mínim 5, 3 creuats): `coverage`, `ingredients/top`, `landlocked-seafood`, `similarity`, `neighbours`, `correlation`, `catalog/categories`, `catalog/growth`. Validació de paràmetres, rangs de dates i paginació on toqui.
+   - Fets els 8 (4 creuats: `coverage`, `landlocked-seafood`, `neighbours`, `correlation`; `ingredients/top`, `similarity` i `catalog/categories` també creuen amb el filtre `region`). Tests a `tests/test_analytics.py`.
+16. [x] **Bloc `quality`** a cada resposta: frescor per font, `degraded`, i què falta (àrees no mapejades, països sense receptes).
+17. [x] **Documentació OpenAPI**: exemples de petició/resposta i com interpretar cada mètrica (al `description` de cada endpoint).
 18. [ ] Passar a Edu la llista d'endpoints i exemples de resposta perquè pugui fer els gràfics.
 
 ## 🎯 Fins dilluns 21/12 — lliurament

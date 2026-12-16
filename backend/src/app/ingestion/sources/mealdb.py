@@ -6,8 +6,9 @@ from typing import Any, ClassVar
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.config import settings
-from app.ingestion.base import BaseETL
+from app.ingestion.base import BaseETL, utcnow
 from app.ingestion.http_client import RateLimiter, get_json
+from app.ingestion.mapping import rebuild_area_map
 from app.ingestion.models import MEALS, EtlSource, Meal, MealIngredient
 
 MAX_INGREDIENTS = 20  # La font porta 20 parells strIngredientN / strMeasureN
@@ -72,6 +73,10 @@ class MealDbETL(BaseETL):
             if not isinstance(meals, list):
                 raise TypeError("unexpected TheMealDB response: 'meals' is not a list")
             yield meals
+
+    async def after_load(self, run_id: str) -> None:
+        """Recalcula el mapeig àrea -> país, que depèn de les dues fonts."""
+        await rebuild_area_map(self.db, utcnow())
 
     def describe(self, raw: dict[str, Any]) -> str | None:
         """Id i nom de la recepta per als logs."""
