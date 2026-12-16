@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { getSession, subscribeSession } from "./api.ts";
 import App from "./App.tsx";
+import "@fontsource-variable/bricolage-grotesque";
 import "./style.css";
 
 // A 4xx will fail again, so only network and server errors are retried (once).

@@ -66,6 +66,18 @@ def test_transform_meal() -> None:
     assert doc.tags == ["Paella", "Rice"]
 
 
+# Steps one per line, only web links, and the country is used when there is no area.
+def test_transform_text_links_and_country() -> None:
+    doc = MealDbETL().transform(
+        meal("1", "Larb", strArea=None, strCountry="Laos", strInstructions=" Mix  well.\r\n\r\nServe. ",
+             strYoutube="https://www.youtube.com/watch?v=x", strSource="javascript:alert(1)")
+    )
+    assert doc.area == "Laos"
+    assert doc.instructions == "Mix well.\nServe."
+    assert doc.youtube_url == "https://www.youtube.com/watch?v=x"
+    assert doc.source_url is None
+
+
 @respx.mock
 async def test_null_meals_is_an_empty_batch() -> None:
     """`{"meals": null}` és una lletra sense receptes, no un error."""
