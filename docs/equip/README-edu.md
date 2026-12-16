@@ -22,18 +22,19 @@ Les tasques estan **en ordre**: fes-les de dalt a baix.
 
 12. [x] **Endpoints d'usuaris**: GET/PUT/DELETE `/users/{id}` (propietari o admin), GET `/users` paginat amb filtre de rol, PUT `/users/{id}/role`. Soft delete.
 13. [x] **CORS** restringit a `CORS_ORIGINS`.
-14. [ ] **Registre d'ús** (`request_log` des del middleware) i endpoints `/admin/usage` i `/admin/raw/{table}`.
+14. [x] **Registre d'ús** (`request_log` des del middleware) i endpoints `/admin/usage` i `/admin/raw/{table}`.
 15. [x] **Crear el frontend** (veure `frontend/README.md`): React + Vite + TanStack Query + Recharts. Client Axios amb interceptor que renova el token en rebre un 401.
-16. [ ] **Pantalles d'usuari**: registre, login, dashboard amb resums i **gràfics superposats** de les dues fonts.
+16. [x] **Pantalles d'usuari**: registre, login, dashboard amb resums i **gràfics superposats** de les dues fonts.
    - [x] Registre, login, perfil i inici amb l'estat de l'API.
-   - [ ] Resums i gràfics (Recharts s'instal·larà aleshores): falten els endpoints `/analytics/*`.
+   - [x] Resums i gràfics amb Recharts: població i receptes superposades, correlació i ingredients, amb filtre per regió.
 17. [x] **Dockerfile del frontend** (node build + nginx) i activar el servei a `docker-compose.yml`. Comprovar que `make up` aixeca tot des d'un clon net (inclòs el replica set de MongoDB).
 
 ## 🎯 Fins dilluns 21/12 — lliurament
 
-18. [ ] **Dashboard d'admin**: CRUD d'usuaris, dades crues, llançar ETLs i veure'n l'estat i l'historial, estadístiques d'ús i salut de cada font.
+18. [x] **Dashboard d'admin**: CRUD d'usuaris, dades crues, llançar ETLs i veure'n l'estat i l'historial, estadístiques d'ús i salut de cada font.
    - [x] CRUD d'usuaris.
-19. [ ] **Mostrar dades degradades a la UI**: avís visible quan `quality.degraded` és cert i edat de les dades.
+   - [x] Fonts i ETL (`/admin/etl`), ús de l'API (`/admin/usage`) i dades crues (`/admin/raw`).
+19. [x] **Mostrar dades degradades a la UI**: avís visible quan `quality.degraded` és cert i edat de les dades.
 20. [ ] **Tests** (entre tots dos, mínim 10): autenticació (register, login, 401 indistingible, refresh, logout) i permisos d'usuaris (403/404).
 21. [ ] **CI** (`.github/workflows/ci.yml` ja hi és): fer que passi en verd.
 22. [ ] **README** final: instal·lació, exemples de crides (curl), variables d'entorn.

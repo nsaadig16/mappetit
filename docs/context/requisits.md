@@ -38,19 +38,19 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 ## Mòdul B — API REST
 
 ### B1. Autenticació i rols [`auth/`, `users/`]
-- [ ] JWT amb token d'accés i de refresc
-- [ ] Contrasenyes només com a hash amb sal
-- [ ] Rols: admin (accés total) i usuari (només recursos propis)
-- [ ] `POST /auth/register` — rol `user` per defecte; només un admin pot crear admins (201 / 400, 409)
-- [ ] `POST /auth/login` — retorna access, refresh, caducitat i rol (200 / 401)
-- [ ] Usuari inexistent i contrasenya incorrecta donen el **mateix** 401
-- [ ] `POST /auth/refresh` (200 / 401)
-- [ ] `POST /auth/logout` invalida el refresc (204 / 401)
-- [ ] `GET /users/{id}` — propi o admin (200 / 401, 403, 404)
-- [ ] `PUT /users/{id}` — actualització parcial, propi o admin (200 / 400, 401, 403, 404)
-- [ ] `DELETE /users/{id}` — soft delete, propi o admin (204 / 401, 403, 404)
-- [ ] `GET /users?page=&limit=&role=` — paginat, només admin (200 / 401, 403)
-- [ ] `PUT /users/{id}/role` — només admin (200 / 400, 401, 403, 404)
+- [x] JWT amb token d'accés i de refresc
+- [x] Contrasenyes només com a hash amb sal
+- [x] Rols: admin (accés total) i usuari (només recursos propis)
+- [x] `POST /auth/register` — rol `user` per defecte; només un admin pot crear admins (201 / 400, 409)
+- [x] `POST /auth/login` — retorna access, refresh, caducitat i rol (200 / 401)
+- [x] Usuari inexistent i contrasenya incorrecta donen el **mateix** 401
+- [x] `POST /auth/refresh` (200 / 401)
+- [x] `POST /auth/logout` invalida el refresc (204 / 401)
+- [x] `GET /users/{id}` — propi o admin (200 / 401, 403, 404)
+- [x] `PUT /users/{id}` — actualització parcial, propi o admin (200 / 400, 401, 403, 404)
+- [x] `DELETE /users/{id}` — soft delete, propi o admin (204 / 401, 403, 404)
+- [x] `GET /users?page=&limit=&role=` — paginat, només admin (200 / 401, 403)
+- [x] `PUT /users/{id}/role` — només admin (200 / 400, 401, 403, 404)
 - [ ] Si canviem rutes o payloads respecte l'enunciat, justificar-ho a l'informe
 
 ### B2. Endpoints analítics [`analytics/`]
@@ -61,21 +61,21 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 - [x] Dades que falten indicades explícitament a la resposta (quina font o període és incomplet)
 - [ ] JSON estructurat, codis d'estat coherents i **un sol format d'error** a tota l'API
 - [x] Cada endpoint documentat a OpenAPI amb exemples de petició/resposta i com interpretar cada mètrica
-- [ ] Serveixen tant el dashboard d'usuari com el d'admin
+- [x] Serveixen tant el dashboard d'usuari com el d'admin
 
 ## Mòdul C — Interfície [`frontend/`]
 
 ### C1. Dashboard d'usuari
-- [ ] Registre i login
-- [ ] Veure i explorar resums i analítiques
-- [ ] Gràfics superposats que comparen les dues fonts
+- [x] Registre i login
+- [x] Veure i explorar resums i analítiques
+- [x] Gràfics superposats que comparen les dues fonts
 
 ### C2. Dashboard d'admin
-- [ ] Login
-- [ ] CRUD d'usuaris
-- [ ] Veure les dades crues
-- [ ] Llançar ETLs i veure'n l'estat i l'historial
-- [ ] Estadístiques d'ús (peticions per endpoint, per usuari, taxa d'errors) i salut de cada font
+- [x] Login
+- [x] CRUD d'usuaris
+- [x] Veure les dades crues
+- [x] Llançar ETLs i veure'n l'estat i l'historial
+- [x] Estadístiques d'ús (peticions per endpoint, per usuari, taxa d'errors) i salut de cada font
 
 ### Ús d'IA a la UI
 - [ ] Anotar eines, models i prompts mentre es fa (cal a l'informe, amb exemples de codi generat i què ha funcionat i què no)

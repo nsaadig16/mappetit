@@ -5,6 +5,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.admin.router import router as admin_router
+from app.admin.service import flush_requests
 from app.analytics.router import router as analytics_router
 from app.auth.router import router as auth_router
 from app.auth.service import ensure_bootstrap_admin
@@ -17,7 +19,7 @@ from app.ingestion.http_client import close_client
 from app.ingestion.router import router as etl_router
 from app.ingestion.scheduler import start_scheduler, stop_scheduler
 from app.logging import setup_logging
-from app.middleware import request_id_middleware
+from app.middleware import request_id_middleware, usage_middleware
 from app.users.router import router as users_router
 
 setup_logging()
@@ -32,10 +34,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
     stop_scheduler()
     await close_client()
+    await flush_requests()
     await close_db()
 
 app = FastAPI(title="mappetit API", version="0.1.0", lifespan=lifespan)
 RegisterExceptionHandlers(app)
+# The last one added is the outermost: request_id also covers the logs of usage_middleware
+app.middleware("http")(usage_middleware)
 app.middleware("http")(request_id_middleware)
 app.add_middleware(
     CORSMiddleware,
@@ -48,4 +53,5 @@ app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(etl_router)
 app.include_router(analytics_router)
+app.include_router(admin_router)
 app.include_router(health_router)
