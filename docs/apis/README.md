@@ -87,8 +87,8 @@ Com ho complim:
 - La plataforma exposa **analítica derivada** (cobertura, similitud, correlacions), no les dades
   de països tal qual. Les dades crues només són visibles per a l'admin (`/admin/raw`).
 
-> ⚠️ **Pendent de confirmar** amb el professor (o amb el suport de REST Countries) que aquest ús
-> és acceptable. Si no ho és: alternativa amb una altra font de països amb llicència oberta.
+> ✅ **Confirmat amb el professor el 2026-12-16** (revisió de seguiment): aquest ús de REST Countries
+> (cache de com a màxim 3 dies i només analítica derivada) és acceptable.
 
 **Endpoints utilitzats:**
 

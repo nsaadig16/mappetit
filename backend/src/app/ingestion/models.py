@@ -39,9 +39,11 @@ class Country(Document):
     capital: str | None = None
     languages: dict[str, str] | None = None
 
-    content_hash: str
+    # Camps de control: els omple BaseETL (upsert_documents), no la font
+    content_hash: str | None = None
     first_seen_at: datetime | None = None
     updated_at: datetime | None = None
+    last_seen_at: datetime | None = None
 
 
 class MealIngredient(BaseModel):
@@ -62,9 +64,12 @@ class Meal(Document):
     tags: list[str] = Field(default_factory=list)
     ingredients: list[MealIngredient] = Field(default_factory=list)
 
-    content_hash: str
+    # Camps de control: els omple BaseETL (upsert_documents), no la font
+    content_hash: str | None = None
     # first_seen_at només s'omple en inserir ($setOnInsert, base de /analytics/catalog/growth)
     first_seen_at: datetime | None = None
+    # updated_at només canvia si el contingut (content_hash) ha canviat
+    updated_at: datetime | None = None
     # last_seen_at s'actualitza a cada execució de l'ETL
     last_seen_at: datetime | None = None
 
@@ -88,6 +93,8 @@ class EtlRun(Document):
     finished_at: datetime | None = None
     fetched: int = 0
     stored: int = 0
+    # Registres descartats a transform() (invàlids); el motiu de cadascun va al log
+    skipped: int = 0
     error: str | None = None
 
 

@@ -20,20 +20,20 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 ### A1. APIs
 - [ ] Mínim dues APIs públiques de domini o estructura diferent (TheMealDB + REST Countries)
 - [ ] Parella registrada a la taula de grups (no repetida per cap altre equip)
-- [x] Documentat per a cada API: límit de peticions, si cal clau, si les condicions permeten guardar dades → justifica la freqüència d'ingesta [`docs/apis/README.md`] (pendent confirmar l'ús de REST Countries amb el professor)
+- [x] Documentat per a cada API: límit de peticions, si cal clau, si les condicions permeten guardar dades → justifica la freqüència d'ingesta [`docs/apis/README.md`] (ús de REST Countries confirmat amb el professor el 2026-12-16)
 
 ### A2. Capa d'ingesta (DISL) — un ETL per API [`ingestion/`]
-- [ ] Descarrega, normalitza i neteja les dades
-- [ ] Idempotent: executar-lo dos cops no crea duplicats (upsert per `_id` a MongoDB)
-- [ ] Respecta el límit de peticions de la font
-- [ ] Guarda només la part rellevant de les dades crues
-- [ ] Registra cada execució: inici, fi, registres descarregats, registres guardats, errors
-- [ ] S'executa en segon pla de forma programada, sense bloquejar l'API
+- [x] Descarrega, normalitza i neteja les dades
+- [x] Idempotent: executar-lo dos cops no crea duplicats (upsert per `_id` a MongoDB)
+- [x] Respecta el límit de peticions de la font
+- [x] Guarda només la part rellevant de les dades crues
+- [x] Registra cada execució: inici, fi, registres descarregats, registres guardats, errors [`ingestion/base.py`, `tests/test_etl_*.py`]
+- [x] S'executa en segon pla de forma programada, sense bloquejar l'API [`ingestion/scheduler.py`]
 
 ### A3. Endpoints d'ETL (només admin)
-- [ ] `POST /etl/{source}/run` → 202 amb identificador d'execució
-- [ ] `GET /etl/{source}/results` → resultat de l'última execució
-- [ ] `GET /etl/{source}/history` → historial paginat
+- [x] `POST /etl/{source}/run` → 202 amb identificador d'execució [`ingestion/router.py`, `tests/test_etl_endpoints.py`]
+- [x] `GET /etl/{source}/results` → resultat de l'última execució
+- [x] `GET /etl/{source}/history` → historial paginat
 
 ## Mòdul B — API REST
 
@@ -87,12 +87,12 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 ## Requisits no funcionals
 
 ### N1. Resiliència
-- [ ] Timeout explícit a totes les crides externes
-- [ ] Reintents amb backoff exponencial i màxim d'intents per a timeout, 5xx i 429
-- [ ] Cap reintent per a la resta de 4xx
+- [x] Timeout explícit a totes les crides externes
+- [x] Reintents amb backoff exponencial i màxim d'intents per a timeout, 5xx i 429
+- [x] Cap reintent per a la resta de 4xx [`ingestion/http_client.py`, `tests/test_http_client.py`]
 - [ ] Si una font cau, es continuen servint les dades guardades i la resposta diu quina antiguitat tenen
-- [ ] Un ETL que falla mai tomba l'API
-- [ ] `GET /health`: estat de la BD i de cada font (últim èxit, últim error)
+- [x] Un ETL que falla mai tomba l'API
+- [x] `GET /health`: estat de la BD i de cada font (últim èxit, últim error) [`health/`, `tests/test_health.py`]
 - [ ] Escenari de fallada preparat per a la demo (desconnectar la xarxa `egress`)
 
 ### N2. Prova de càrrega [`loadtest/`]
