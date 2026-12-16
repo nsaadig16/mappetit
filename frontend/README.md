@@ -1,11 +1,17 @@
 # Frontend
 
-Encara buit. Crea'l amb:
+React + TypeScript amb Vite, React Router, TanStack Query i Axios.
 
-```bash
-npm create vite@latest . -- --template react-ts
-npm i react-router-dom @tanstack/react-query axios recharts
-```
+- **Amb Docker:** `make up` i obrir http://localhost:8080
+- **En desenvolupament:** amb el backend en marxa, `npm install` i `npm run dev` → http://localhost:5173
+- **Tests** (renovació del token): `npm test` (Node 22.18 o superior)
 
-Després afegeix un `Dockerfile` (build amb node + nginx) i descomenta el servei `frontend`
-a `docker-compose.yml`.
+El navegador sempre crida `/api/...`; nginx (o Vite en desenvolupament) ho reenvia al backend.
+
+| Fitxer | Què fa |
+|---|---|
+| `src/api.ts` | Crides a l'API, sessió (tokens) i renovació automàtica del token |
+| `src/auth.ts` | Login, logout i usuari actual |
+| `src/App.tsx` | Rutes, menú i protecció de pàgines |
+| `src/components.tsx` | Camps de formulari i missatge d'error |
+| `src/pages/` | Una pantalla per fitxer |

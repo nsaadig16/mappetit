@@ -1,1 +1,1 @@
-"""Col·lecció request_log."""
+"""request_log collection."""

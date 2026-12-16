@@ -9,3 +9,5 @@
 - Generació de documentació per a preparar futurament el informe
 
 ## Edu
+
+- Redacció dels comentaris de les funcions

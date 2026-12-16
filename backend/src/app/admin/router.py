@@ -1,1 +1,1 @@
-"""GET /admin/raw/{table}, GET /admin/usage (peticions per endpoint, per usuari, taxa d'errors)."""
+"""GET /admin/raw/{table}, GET /admin/usage (requests per endpoint, per user, error rate)."""
