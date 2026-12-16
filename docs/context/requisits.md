@@ -23,11 +23,11 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 - [x] Documentat per a cada API: límit de peticions, si cal clau, si les condicions permeten guardar dades → justifica la freqüència d'ingesta [`docs/apis/README.md`] (pendent confirmar l'ús de REST Countries amb el professor)
 
 ### A2. Capa d'ingesta (DISL) — un ETL per API [`ingestion/`]
-- [ ] Descarrega, normalitza i neteja les dades
-- [ ] Idempotent: executar-lo dos cops no crea duplicats (upsert per `_id` a MongoDB)
-- [ ] Respecta el límit de peticions de la font
-- [ ] Guarda només la part rellevant de les dades crues
-- [ ] Registra cada execució: inici, fi, registres descarregats, registres guardats, errors
+- [x] Descarrega, normalitza i neteja les dades
+- [x] Idempotent: executar-lo dos cops no crea duplicats (upsert per `_id` a MongoDB)
+- [x] Respecta el límit de peticions de la font
+- [x] Guarda només la part rellevant de les dades crues
+- [x] Registra cada execució: inici, fi, registres descarregats, registres guardats, errors [`ingestion/base.py`, `tests/test_etl_*.py`]
 - [ ] S'executa en segon pla de forma programada, sense bloquejar l'API
 
 ### A3. Endpoints d'ETL (només admin)
