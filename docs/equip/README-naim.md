@@ -20,7 +20,7 @@ resiliència (N1) i proves de càrrega (N2). Les tasques estan **en ordre**: fes
 9. [x] **ETL TheMealDB**: `search.php?f=a..z` amb ~1 petició/s, normalitzar ingredients (minúscules, sense espais), upsert idempotent, `first_seen_at` (`$setOnInsert`) / `last_seen_at` (`$set`). `{"meals": null}` és un resultat buit, no un error.
 10. [x] **Mapeig `strArea` → `cca3`** (`mapping.py`) per demònim + excepcions manuals; llistar les àrees no mapejades. Aprofitar `strCountry` de `list.php?a=list` i tenir en compte els gentilicis compartits ("Dominican", "Congolese"...).
    - Fet per gentilici + taula manual (`MANUAL_AREA_MAP`), sense `list.php?a=list`; es recalcula en acabar qualsevol dels dos ETL.
-11. [ ] **Diagrama d'arquitectura** (draw.io o Mermaid a `docs/architecture/`) i llista de funcionalitats per lliurar el 10/12.
+11. [x] **Diagrama d'arquitectura** (draw.io o Mermaid a `docs/architecture/`) i llista de funcionalitats per lliurar el 10/12.
 
 ## 🎯 Fins dimecres 16/12 — revisió amb el sistema funcionant
 
@@ -38,7 +38,7 @@ resiliència (N1) i proves de càrrega (N2). Les tasques estan **en ordre**: fes
 19. [ ] **Escenari de fallada**: `make cut-internet` durant una execució d'ETL; comprovar reintents, `/health` amb l'error i analítica servint dades guardades amb `degraded: true`. Fer captures i logs per a l'informe.
 20. [ ] **Load test "abans"**: Locust contra `/analytics/similarity` i un altre endpoint, a 10 i 50 usuaris, 60 s cadascun. Desar CSV a `loadtest/results/`.
 21. [ ] **Millora**: precomputar la matriu de similitud en acabar l'ETL de TheMealDB (col·lecció o Redis) i/o afegir índexs. Repetir el test ("després").
-22. [ ] **Tests del teu àmbit**: ETL amb l'API mockejada (respx), idempotència, reintents, dos endpoints analítics.
+22. [x] **Tests del teu àmbit**: ETL amb l'API mockejada (respx), idempotència, reintents, dos endpoints analítics.
 23. [ ] **Informe — les teves seccions**: APIs i límits, pipeline d'ingesta, model de dades, fórmules (Jaccard, Spearman, per càpita), resiliència (inclòs el replica set de MongoDB), load test (taula RPS, mediana, p95, errors).
 24. [ ] Apuntar les **hores dedicades** per mòdul (es demanen a l'informe).
 
