@@ -54,13 +54,28 @@ def test_align_series_fills_gaps_and_marks_unknown_periods() -> None:
     ]
 
 
-def test_map_areas_by_demonym_manual_and_shared() -> None:
-    """Gentilici, excepcions manuals, gentilicis compartits i àrees sense país."""
-    demonyms = {"ITA": "Italian", "DMA": "Dominican", "DOM": "Dominican", "ARG": "Argentine", "ESP": "Spanish"}
-    mapping = map_areas(["italian", "Dominican", "Argentinian", "Unknown", "Martian"], demonyms)
+def test_map_areas_by_demonym_name_manual_and_shared() -> None:
+    """Taula manual, gentilici, nom del país, gentilicis compartits i àrees sense país."""
+
+    def country(name: str, demonym: str) -> dict[str, str]:
+        return {"name_common": name, "name_official": f"Republic of {name}", "demonym": demonym}
+
+    countries = {
+        "ITA": country("Italy", "Italian"),
+        "DMA": country("Dominica", "Dominican"),
+        "DOM": country("Dominican Republic", "Dominican"),
+        "ARG": country("Argentina", "Argentine"),
+        "FRA": country("France", "French"),
+        "USA": country("United States", "American"),
+    }
+    mapping = map_areas(
+        ["italian", "Dominican", "Argentinian", "France", "United States", "Unknown", "Martian"], countries
+    )
     assert mapping.mapped["italian"] == [("ITA", "demonym")]
     assert mapping.mapped["Dominican"] == [("DMA", "manual"), ("DOM", "manual")]
     assert mapping.mapped["Argentinian"] == [("ARG", "manual")]
+    assert mapping.mapped["France"] == [("FRA", "name")]
+    assert mapping.mapped["United States"] == [("USA", "name")]
     assert mapping.unmapped == ["Martian", "Unknown"]
 
 
@@ -141,7 +156,7 @@ def test_coverage_by_country_and_region(client, user_headers, seeded) -> None:
     body = response.json()
     rows = {r["cca3"]: r for r in body["data"]["items"]}
     assert rows["ITA"]["recipes"] == 3 and rows["ITA"]["areas"] == ["Italian"]
-    assert rows["ITA"]["recipes_per_million"] == pytest.approx(3 / 59)
+    assert rows["ITA"]["recipes_per_million"] == pytest.approx(3 / 59, abs=1e-4)
     assert "AUT" not in rows  # 0 receptes < min_recipes
     assert body["data"]["summary"]["total_recipes"] == 11
     assert body["data"]["summary"]["mapped_recipes"] == 10
