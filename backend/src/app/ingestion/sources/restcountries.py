@@ -5,8 +5,9 @@ from typing import Any, ClassVar
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.config import settings
-from app.ingestion.base import BaseETL
+from app.ingestion.base import BaseETL, utcnow
 from app.ingestion.http_client import RateLimiter, get_json
+from app.ingestion.mapping import rebuild_area_map
 from app.ingestion.models import COUNTRIES, Country, EtlSource
 
 PAGE_SIZE = 100  # Màxim del pla gratuït (per sobre retorna 403)
@@ -102,6 +103,10 @@ class CountriesETL(BaseETL):
             if not meta.get("more") or not objects:
                 return
             offset += len(objects)
+
+    async def after_load(self, run_id: str) -> None:
+        """Recalcula el mapeig àrea -> país, que depèn de les dues fonts."""
+        await rebuild_area_map(self.db, utcnow())
 
     def describe(self, raw: dict[str, Any]) -> str | None:
         """Nom i codis del país per als logs, per saber quins es descarten."""

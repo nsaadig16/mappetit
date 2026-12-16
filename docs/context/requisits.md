@@ -18,7 +18,7 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 ## Mòdul A — Integració i agregació de dades
 
 ### A1. APIs
-- [ ] Mínim dues APIs públiques de domini o estructura diferent (TheMealDB + REST Countries)
+- [x] Mínim dues APIs públiques de domini o estructura diferent (TheMealDB + REST Countries) [`ingestion/sources/`]
 - [ ] Parella registrada a la taula de grups (no repetida per cap altre equip)
 - [x] Documentat per a cada API: límit de peticions, si cal clau, si les condicions permeten guardar dades → justifica la freqüència d'ingesta [`docs/apis/README.md`] (ús de REST Countries confirmat amb el professor el 2026-12-16)
 
@@ -54,13 +54,13 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 - [ ] Si canviem rutes o payloads respecte l'enunciat, justificar-ho a l'informe
 
 ### B2. Endpoints analítics [`analytics/`]
-- [ ] Mínim 5 endpoints analítics
-- [ ] Mínim 3 combinen dades de les dues fonts
-- [ ] Anàlisi amb sentit: correlacions, agregacions, tendències, filtres...
-- [ ] Filtres, rangs de dates i paginació on tingui sentit; tots els paràmetres validats
-- [ ] Dades que falten indicades explícitament a la resposta (quina font o període és incomplet)
+- [x] Mínim 5 endpoints analítics (8) [`analytics/router.py`, `tests/test_analytics.py`]
+- [x] Mínim 3 combinen dades de les dues fonts (`coverage`, `landlocked-seafood`, `neighbours`, `correlation`)
+- [x] Anàlisi amb sentit: correlacions, agregacions, tendències, filtres...
+- [x] Filtres, rangs de dates i paginació on tingui sentit; tots els paràmetres validats
+- [x] Dades que falten indicades explícitament a la resposta (quina font o període és incomplet)
 - [ ] JSON estructurat, codis d'estat coherents i **un sol format d'error** a tota l'API
-- [ ] Cada endpoint documentat a OpenAPI amb exemples de petició/resposta i com interpretar cada mètrica
+- [x] Cada endpoint documentat a OpenAPI amb exemples de petició/resposta i com interpretar cada mètrica
 - [ ] Serveixen tant el dashboard d'usuari com el d'admin
 
 ## Mòdul C — Interfície [`frontend/`]
@@ -90,7 +90,7 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 - [x] Timeout explícit a totes les crides externes
 - [x] Reintents amb backoff exponencial i màxim d'intents per a timeout, 5xx i 429
 - [x] Cap reintent per a la resta de 4xx [`ingestion/http_client.py`, `tests/test_http_client.py`]
-- [ ] Si una font cau, es continuen servint les dades guardades i la resposta diu quina antiguitat tenen
+- [x] Si una font cau, es continuen servint les dades guardades i la resposta diu quina antiguitat tenen
 - [x] Un ETL que falla mai tomba l'API
 - [x] `GET /health`: estat de la BD i de cada font (últim èxit, últim error) [`health/`, `tests/test_health.py`]
 - [ ] Escenari de fallada preparat per a la demo (desconnectar la xarxa `egress`)
@@ -111,10 +111,10 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 - [ ] Logs estructurats en JSON
 - [ ] Cada petició té un identificador que apareix a totes les seves línies de log
 - [ ] Mai es loguegen contrasenyes ni tokens
-- [ ] Mínim 10 tests automàtics, que cobreixin:
+- [x] Mínim 10 tests automàtics, que cobreixin:
   - [ ] autenticació
-  - [ ] un ETL amb l'API externa mockejada
-  - [ ] dos endpoints analítics
+  - [x] un ETL amb l'API externa mockejada [`tests/test_etl_*.py`]
+  - [x] dos endpoints analítics [`tests/test_analytics.py`]
 
 ## Millores opcionals (no obligatòries, poden pujar la nota del criteri)
 - [ ] Circuit breaker per font externa
