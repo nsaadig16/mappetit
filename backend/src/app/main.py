@@ -1,6 +1,7 @@
 """Punt d'entrada: crea l'app, registra middleware, routers, gestors d'errors i el scheduler."""
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +17,7 @@ from app.errors import RegisterExceptionHandlers
 from app.health.router import router as health_router
 from app.ingestion.base import mark_interrupted_runs
 from app.ingestion.http_client import close_client
+from app.ingestion.mapping import rebuild_area_map
 from app.ingestion.router import router as etl_router
 from app.ingestion.scheduler import start_scheduler, stop_scheduler
 from app.logging import setup_logging
@@ -26,10 +28,12 @@ setup_logging()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """En arrencar: índexs, admin inicial, ETL interromputs i scheduler; en aturar: scheduler i clients."""
+    """En arrencar: índexs, admin inicial, ETL interromputs, mapeig d'àrees i scheduler; en aturar: scheduler i clients."""
     await init_db()
     await ensure_bootstrap_admin(db)
     await mark_interrupted_runs(db)
+    # Amb les dades que ja hi ha: un canvi del mapeig s'aplica sense esperar cap ETL
+    await rebuild_area_map(db, datetime.now(UTC))
     await start_scheduler(db)
     yield
     stop_scheduler()

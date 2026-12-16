@@ -54,13 +54,28 @@ def test_align_series_fills_gaps_and_marks_unknown_periods() -> None:
     ]
 
 
-def test_map_areas_by_demonym_manual_and_shared() -> None:
-    """Gentilici, excepcions manuals, gentilicis compartits i àrees sense país."""
-    demonyms = {"ITA": "Italian", "DMA": "Dominican", "DOM": "Dominican", "ARG": "Argentine", "ESP": "Spanish"}
-    mapping = map_areas(["italian", "Dominican", "Argentinian", "Unknown", "Martian"], demonyms)
+def test_map_areas_by_demonym_name_manual_and_shared() -> None:
+    """Taula manual, gentilici, nom del país, gentilicis compartits i àrees sense país."""
+
+    def country(name: str, demonym: str) -> dict[str, str]:
+        return {"name_common": name, "name_official": f"Republic of {name}", "demonym": demonym}
+
+    countries = {
+        "ITA": country("Italy", "Italian"),
+        "DMA": country("Dominica", "Dominican"),
+        "DOM": country("Dominican Republic", "Dominican"),
+        "ARG": country("Argentina", "Argentine"),
+        "FRA": country("France", "French"),
+        "USA": country("United States", "American"),
+    }
+    mapping = map_areas(
+        ["italian", "Dominican", "Argentinian", "France", "United States", "Unknown", "Martian"], countries
+    )
     assert mapping.mapped["italian"] == [("ITA", "demonym")]
     assert mapping.mapped["Dominican"] == [("DMA", "manual"), ("DOM", "manual")]
     assert mapping.mapped["Argentinian"] == [("ARG", "manual")]
+    assert mapping.mapped["France"] == [("FRA", "name")]
+    assert mapping.mapped["United States"] == [("USA", "name")]
     assert mapping.unmapped == ["Martian", "Unknown"]
 
 

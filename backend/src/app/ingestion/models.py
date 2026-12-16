@@ -14,7 +14,7 @@ ETL_RUNS = "etl_runs"
 EtlSource = Literal["mealdb", "countries"]
 EtlTrigger = Literal["scheduled", "manual"]
 EtlStatus = Literal["running", "success", "failed"]
-MappingMethod = Literal["demonym", "manual"]
+MappingMethod = Literal["demonym", "name", "manual"]
 
 
 class Document(BaseModel):
