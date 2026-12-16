@@ -58,16 +58,18 @@ services:
     ports: ["8000:8000"]
     networks: [internal, egress]
 
-  # frontend:
-  #   build: ./frontend
-  #   ports: ["8080:80"]
-  #   depends_on: [backend]
-  #   networks: [internal]
+  # nginx: serves the web and forwards /api to the backend. It needs egress because a network
+  # with internal: true does not publish ports to the host.
+  frontend:
+    build: ./frontend
+    ports: ["8080:80"]
+    depends_on: [backend]
+    networks: [internal, egress]
 
 networks:
   internal:      # Mongo, Redis i backend; sense sortida a internet
     internal: true
-  egress:        # només el backend; és la xarxa que es talla a la demo de fallada
+  egress:        # sortida a internet; a la demo de fallada se'n desconnecta el backend
     driver: bridge
 
 volumes:

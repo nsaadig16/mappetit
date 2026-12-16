@@ -1,1 +1,1 @@
-"""Agregacions sobre request_log."""
+"""Aggregations over request_log."""

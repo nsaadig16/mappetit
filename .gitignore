@@ -12,3 +12,4 @@ loadtest/results/*.html
 .idea/
 .vscode/
 **/*.egg-info/
+DEFENSA-EDU.md

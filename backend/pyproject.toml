@@ -43,4 +43,8 @@ asyncio_mode = "auto"
 testpaths = ["tests"]
 
 [tool.ruff]
-line-length = 100
+line-length = 120
+
+[tool.ruff.lint.flake8-bugbear]
+# Depends()/Query() in the parameters is FastAPI's style, not a mistake
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "fastapi.Body"]

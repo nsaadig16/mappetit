@@ -6,30 +6,33 @@ Les tasques estan **en ordre**: fes-les de dalt a baix.
 
 ## 🎯 Fins dijous 10/12 — esborrany d'arquitectura
 
-1. [ ] **Clonar el repo**, `cp .env.example .env`, `make up` i comprovar que `/health` respon.
+1. [x] **Clonar el repo**, `cp .env.example .env`, `make up` i comprovar que `/health` respon.
 2. [x] **Acord inicial amb Naïm (30 min).** Tancar el format d'error, l'embolcall analític (`data`, `meta`, `quality`) i la paginació. → files del 2026-12-06 a `docs/context/decisions.md`.
-3. [ ] **`errors.py`**: format únic `{"error": {"code", "message", "details", "request_id"}}` i handlers per a `HTTPException`, errors de validació i excepcions no controlades.
-4. [ ] **`logging.py` + `middleware.py`**: logs JSON amb structlog, `X-Request-ID` a cada petició i a totes les seves línies de log, sense passwords ni tokens.
-5. [ ] **`pagination.py` + `envelope.py`** segons l'acord amb Naïm.
-6. [ ] **Model `users`** (`users/models.py`): document Pydantic + `INDEXES` amb `username` únic; registra el mòdul a `database._collect_indexes()`. Ja no hi ha Alembic: la BD és MongoDB (replica set de 3 nodes, vegeu les decisions del 2026-12-09). Els IDs són `ObjectId` (en text a l'API).
-7. [ ] **`auth/security.py`**: hash argon2, creació/validació de JWT d'accés i de refresc (amb `jti`).
-8. [ ] **Endpoints d'autenticació**: register (rol `user` per defecte; només un admin crea admins), login (mateix 401 per usuari o password erronis), refresh, logout (revoca el refresc).
-9. [ ] **`dependencies.py`**: `get_current_user` i `require_admin` — Naïm els necessita per a `/etl/*`.
-10. [ ] **Admin inicial** creat a l'arrencada des de `BOOTSTRAP_ADMIN_*`.
-11. [ ] Ajudar Naïm amb el diagrama d'arquitectura i la llista de funcionalitats.
+3. [x] **`errors.py`**: format únic `{"error": {"code", "message", "details", "request_id"}}` i handlers per a `HTTPException`, errors de validació i excepcions no controlades.
+4. [x] **`logging.py` + `middleware.py`**: logs JSON amb structlog, `X-Request-ID` a cada petició i a totes les seves línies de log, sense passwords ni tokens.
+5. [x] **`pagination.py` + `envelope.py`** segons l'acord amb Naïm.
+6. [x] **Model `users`** (`users/models.py`): document Pydantic + `INDEXES` amb `username` únic; registra el mòdul a `database._collect_indexes()`. Ja no hi ha Alembic: la BD és MongoDB (replica set de 3 nodes, vegeu les decisions del 2026-12-09). Els IDs són `ObjectId` (en text a l'API).
+7. [x] **`auth/security.py`**: hash argon2, creació/validació de JWT d'accés i de refresc (amb `jti`).
+8. [x] **Endpoints d'autenticació**: register (rol `user` per defecte; només un admin crea admins), login (mateix 401 per usuari o password erronis), refresh, logout (revoca el refresc).
+9. [x] **`dependencies.py`**: `get_current_user` i `require_admin` — Naïm els necessita per a `/etl/*`.
+10. [x] **Admin inicial** creat a l'arrencada des de `BOOTSTRAP_ADMIN_*`.
+11. [x] Ajudar Naïm amb el diagrama d'arquitectura i la llista de funcionalitats.
 
 ## 🎯 Fins dimecres 16/12 — revisió amb el sistema funcionant
 
-12. [ ] **Endpoints d'usuaris**: GET/PUT/DELETE `/users/{id}` (propietari o admin), GET `/users` paginat amb filtre de rol, PUT `/users/{id}/role`. Soft delete.
-13. [ ] **CORS** restringit a `CORS_ORIGINS`.
+12. [x] **Endpoints d'usuaris**: GET/PUT/DELETE `/users/{id}` (propietari o admin), GET `/users` paginat amb filtre de rol, PUT `/users/{id}/role`. Soft delete.
+13. [x] **CORS** restringit a `CORS_ORIGINS`.
 14. [ ] **Registre d'ús** (`request_log` des del middleware) i endpoints `/admin/usage` i `/admin/raw/{table}`.
-15. [ ] **Crear el frontend** (veure `frontend/README.md`): React + Vite + TanStack Query + Recharts. Client Axios amb interceptor que renova el token en rebre un 401.
+15. [x] **Crear el frontend** (veure `frontend/README.md`): React + Vite + TanStack Query + Recharts. Client Axios amb interceptor que renova el token en rebre un 401.
 16. [ ] **Pantalles d'usuari**: registre, login, dashboard amb resums i **gràfics superposats** de les dues fonts.
-17. [ ] **Dockerfile del frontend** (node build + nginx) i activar el servei a `docker-compose.yml`. Comprovar que `make up` aixeca tot des d'un clon net (inclòs el replica set de MongoDB).
+   - [x] Registre, login, perfil i inici amb l'estat de l'API.
+   - [ ] Resums i gràfics (Recharts s'instal·larà aleshores): falten els endpoints `/analytics/*`.
+17. [x] **Dockerfile del frontend** (node build + nginx) i activar el servei a `docker-compose.yml`. Comprovar que `make up` aixeca tot des d'un clon net (inclòs el replica set de MongoDB).
 
 ## 🎯 Fins dilluns 21/12 — lliurament
 
 18. [ ] **Dashboard d'admin**: CRUD d'usuaris, dades crues, llançar ETLs i veure'n l'estat i l'historial, estadístiques d'ús i salut de cada font.
+   - [x] CRUD d'usuaris.
 19. [ ] **Mostrar dades degradades a la UI**: avís visible quan `quality.degraded` és cert i edat de les dades.
 20. [ ] **Tests** (entre tots dos, mínim 10): autenticació (register, login, 401 indistingible, refresh, logout) i permisos d'usuaris (403/404).
 21. [ ] **CI** (`.github/workflows/ci.yml` ja hi és): fer que passi en verd.
