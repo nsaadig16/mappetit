@@ -73,6 +73,11 @@ class MealDbETL(BaseETL):
                 raise TypeError("unexpected TheMealDB response: 'meals' is not a list")
             yield meals
 
+    def describe(self, raw: dict[str, Any]) -> str | None:
+        """Id i nom de la recepta per als logs."""
+        parts = [str(raw["idMeal"]) if raw.get("idMeal") is not None else None, _clean(raw.get("strMeal"))]
+        return " / ".join(p for p in parts if p) or None
+
     def transform(self, raw: dict[str, Any]) -> Meal:
         """Normalitza una recepta al document `Meal`; sense idMeal o nom es descarta."""
         name = _clean(raw.get("strMeal"))

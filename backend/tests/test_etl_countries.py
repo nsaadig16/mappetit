@@ -65,6 +65,13 @@ def test_transform_accepts_flat_dotted_keys() -> None:
     assert (doc.cca3, doc.name_common, doc.area) == ("PRT", "Portugal", 92090)
 
 
+def test_describe_identifies_skipped_country() -> None:
+    """Els països descartats surten al log amb el nom i el codi que tinguin."""
+    etl = CountriesETL()
+    assert etl.describe({"names": {"common": "Somewhere"}, "codes": {"alpha_2": "XS"}}) == "Somewhere / XS"
+    assert etl.describe({}) is None
+
+
 def test_transform_rejects_country_without_code() -> None:
     """Un país sense codi alpha-3 és invàlid (BaseETL el compta com a `skipped`)."""
     with pytest.raises(ValueError):

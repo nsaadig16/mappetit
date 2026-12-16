@@ -2,6 +2,8 @@
 import os
 
 os.environ["MONGODB_DB"] = "mappetit_test"
+# The tests must never call the real external APIs from the scheduler
+os.environ["ETL_SCHEDULER_ENABLED"] = "false"
 from datetime import UTC, datetime
 
 import pytest

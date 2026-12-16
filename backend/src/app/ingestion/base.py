@@ -125,10 +125,21 @@ class BaseETL(ABC):
         """Desa un lot a la col·lecció de la font; retorna quants documents s'han escrit."""
         return await upsert_documents(self.db[self.collection], items, now)
 
+    def describe(self, raw: dict[str, Any]) -> str | None:
+        """Identificador llegible d'un registre cru per als logs (p. ex. el nom); None si no se'n sap cap."""
+        return None
+
     async def after_load(self, run_id: str) -> None:
         """Pas opcional quan tots els lots s'han carregat (p. ex. mapeig d'àrees o precomputació)."""
 
     # --- Execució ----------------------------------------------------------------------------
+
+    def _safe_describe(self, raw: Any) -> str | None:
+        """`describe()` sense que un registre estrany pugui fer fallar el log."""
+        try:
+            return self.describe(raw) if isinstance(raw, dict) else None
+        except (KeyError, TypeError, ValueError, AttributeError):  # Només és per al log
+            return None
 
     @classmethod
     def is_running(cls) -> bool:
@@ -172,7 +183,7 @@ class BaseETL(ABC):
                     except (ValueError, KeyError, TypeError) as exc:
                         # ValidationError de Pydantic és un ValueError: registre invàlid, es descarta
                         skipped += 1
-                        log.warning("etl_record_skipped", error=_describe(exc))
+                        log.warning("etl_record_skipped", error=_describe(exc), record=self._safe_describe(raw))
                         continue
                     if item is not None:
                         items.append(item)

@@ -10,8 +10,11 @@ from app.auth.service import ensure_bootstrap_admin
 from app.config import settings
 from app.database import close_db, db, init_db
 from app.errors import RegisterExceptionHandlers
+from app.health.router import router as health_router
 from app.ingestion.base import mark_interrupted_runs
 from app.ingestion.http_client import close_client
+from app.ingestion.router import router as etl_router
+from app.ingestion.scheduler import start_scheduler, stop_scheduler
 from app.logging import setup_logging
 from app.middleware import request_id_middleware
 from app.users.router import router as users_router
@@ -20,11 +23,13 @@ setup_logging()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Crea els índexs i l'admin inicial i tanca els ETL interromputs en arrencar; tanca els clients en aturar."""
+    """En arrencar: índexs, admin inicial, ETL interromputs i scheduler; en aturar: scheduler i clients."""
     await init_db()
     await ensure_bootstrap_admin(db)
     await mark_interrupted_runs(db)
+    await start_scheduler(db)
     yield
+    stop_scheduler()
     await close_client()
     await close_db()
 
@@ -40,9 +45,5 @@ app.add_middleware(
 )
 app.include_router(auth_router)
 app.include_router(users_router)
-
-@app.get("/health")
-async def health() -> dict:
-    """Estat del servei (provisional)."""
-    # TODO (Naïm): estat de la BD i de cada font externa (últim èxit, últim error)
-    return {"status": "ok"}
+app.include_router(etl_router)
+app.include_router(health_router)

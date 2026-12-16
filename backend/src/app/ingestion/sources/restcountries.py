@@ -14,6 +14,7 @@ MAX_PAGES = 5  # Seguretat: hi ha ~250 països (3 pàgines); mai més de 5 petic
 # Només els camps que fem servir (l'enunciat demana guardar només la part rellevant)
 RESPONSE_FIELDS = (
     "codes.alpha_3",
+    "codes.alpha_2",  # Només per identificar als logs els països sense alpha-3
     "names.common",
     "names.official",
     "region",
@@ -101,6 +102,14 @@ class CountriesETL(BaseETL):
             if not meta.get("more") or not objects:
                 return
             offset += len(objects)
+
+    def describe(self, raw: dict[str, Any]) -> str | None:
+        """Nom i codis del país per als logs, per saber quins es descarten."""
+        parts = [
+            _clean_str(_field(raw, "names.common")) or _clean_str(_field(raw, "names.official")),
+            _clean_str(_field(raw, "codes.alpha_3")) or _clean_str(_field(raw, "codes.alpha_2")),
+        ]
+        return " / ".join(p for p in parts if p) or None
 
     def transform(self, raw: dict[str, Any]) -> Country:
         """Normalitza un país de la v5 al document `Country`; sense cca3 o nom es descarta."""

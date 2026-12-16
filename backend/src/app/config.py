@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     # Planificació dels ETL (cron)
     etl_mealdb_cron: str = "0 */12 * * *"
     etl_countries_cron: str = "0 3 * * *"
+    # Desactivat als tests: el scheduler no ha de cridar les APIs reals
+    etl_scheduler_enabled: bool = True
 
     # CORS i logs
     cors_origins: str = "http://localhost:5173"
