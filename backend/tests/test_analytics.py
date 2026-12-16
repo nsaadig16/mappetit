@@ -156,7 +156,7 @@ def test_coverage_by_country_and_region(client, user_headers, seeded) -> None:
     body = response.json()
     rows = {r["cca3"]: r for r in body["data"]["items"]}
     assert rows["ITA"]["recipes"] == 3 and rows["ITA"]["areas"] == ["Italian"]
-    assert rows["ITA"]["recipes_per_million"] == pytest.approx(3 / 59, abs=1e-4)
+    assert rows["ITA"]["recipes_per_million"] == pytest.approx(3 / 59, abs=1e-4)  # L'API arrodoneix a 4 decimals
     assert "AUT" not in rows  # 0 receptes < min_recipes
     assert body["data"]["summary"]["total_recipes"] == 11
     assert body["data"]["summary"]["mapped_recipes"] == 10
