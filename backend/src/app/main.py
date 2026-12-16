@@ -4,14 +4,18 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.database import close_db, init_db
+from app.database import close_db, get_db, init_db
+from app.ingestion.base import mark_interrupted_runs
+from app.ingestion.http_client import close_client
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Crea els índexs de MongoDB en arrencar i tanca el client en aturar."""
+    """Crea els índexs i tanca les execucions d'ETL interrompudes en arrencar; tanca els clients en aturar."""
     await init_db()
+    await mark_interrupted_runs(get_db())
     yield
+    await close_client()
     await close_db()
 
 

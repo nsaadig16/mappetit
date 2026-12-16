@@ -14,8 +14,8 @@ resiliència (N1) i proves de càrrega (N2). Les tasques estan **en ordre**: fes
 5. [x] **Models d'ingesta** (`ingestion/models.py`): `countries`, `meals`, `meal_ingredients`, `area_country_map`, `etl_runs`. Primera migració (`658ec5da8dad`).
    - [x] Adaptar a REST Countries v5: `(area, cca3)` únic a `area_country_map` (una àrea pot ser més d'un país).
    - [x] Passar els models a documents de MongoDB (`ingestion/models.py`): ingredients incrustats a `meals`, índexs a `INDEXES`.
-6. [ ] **`http_client.py`**: timeout explícit, reintents amb backoff exponencial per a timeout/5xx/429, cap reintent per a la resta de 4xx (400/401/403/404). El 429 de REST Countries el genera Cloudflare: no llegir-ne el cos com a JSON.
-7. [ ] **`BaseETL`** (`ingestion/base.py`): crea la fila a `etl_runs`, compta *fetched/stored*, desa errors, marca l'estat final. Un ETL que falla **mai** tomba l'API.
+6. [x] **`http_client.py`**: timeout explícit, reintents amb backoff exponencial per a timeout/5xx/429, cap reintent per a la resta de 4xx (400/401/403/404). El 429 de REST Countries el genera Cloudflare: no llegir-ne el cos com a JSON.
+7. [x] **`BaseETL`** (`ingestion/base.py`): crea la fila a `etl_runs`, compta *fetched/stored*, desa errors, marca l'estat final. Un ETL que falla **mai** tomba l'API.
 8. [ ] **ETL REST Countries** (v5): `GET /countries/v5?limit=100&offset={0,100,200}&response_fields=...` amb `Authorization: Bearer`, mapejar `codes.alpha_3`, `area.kilometers`, `demonyms.eng.m`, `capitals[0].name`; upsert idempotent (`update_one(..., upsert=True)` + `content_hash`).
 9. [ ] **ETL TheMealDB**: `search.php?f=a..z` amb ~1 petició/s, normalitzar ingredients (minúscules, sense espais), upsert idempotent, `first_seen_at` (`$setOnInsert`) / `last_seen_at` (`$set`). `{"meals": null}` és un resultat buit, no un error.
 10. [ ] **Mapeig `strArea` → `cca3`** (`mapping.py`) per demònim + excepcions manuals; llistar les àrees no mapejades. Aprofitar `strCountry` de `list.php?a=list` i tenir en compte els gentilicis compartits ("Dominican", "Congolese"...).

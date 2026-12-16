@@ -87,9 +87,9 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 ## Requisits no funcionals
 
 ### N1. Resiliència
-- [ ] Timeout explícit a totes les crides externes
-- [ ] Reintents amb backoff exponencial i màxim d'intents per a timeout, 5xx i 429
-- [ ] Cap reintent per a la resta de 4xx
+- [x] Timeout explícit a totes les crides externes
+- [x] Reintents amb backoff exponencial i màxim d'intents per a timeout, 5xx i 429
+- [x] Cap reintent per a la resta de 4xx [`ingestion/http_client.py`, `tests/test_http_client.py`]
 - [ ] Si una font cau, es continuen servint les dades guardades i la resposta diu quina antiguitat tenen
 - [ ] Un ETL que falla mai tomba l'API
 - [ ] `GET /health`: estat de la BD i de cada font (últim èxit, últim error)
