@@ -4,6 +4,7 @@ from typing import Any, ClassVar
 
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.analytics import cache as analytics_cache
 from app.config import settings
 from app.ingestion.base import BaseETL, utcnow
 from app.ingestion.http_client import RateLimiter, get_json
@@ -105,8 +106,9 @@ class CountriesETL(BaseETL):
             offset += len(objects)
 
     async def after_load(self, run_id: str) -> None:
-        """Recalcula el mapeig àrea -> país, que depèn de les dues fonts."""
+        """Recalcula el mapeig àrea -> país, que depèn de les dues fonts, i invalida la cache d'analítica."""
         await rebuild_area_map(self.db, utcnow())
+        await analytics_cache.invalidate()
 
     def describe(self, raw: dict[str, Any]) -> str | None:
         """Nom i codis del país per als logs, per saber quins es descarten."""

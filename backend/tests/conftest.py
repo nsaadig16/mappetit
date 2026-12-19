@@ -4,6 +4,8 @@ import os
 os.environ["MONGODB_DB"] = "mappetit_test"
 # The tests must never call the real external APIs from the scheduler
 os.environ["ETL_SCHEDULER_ENABLED"] = "false"
+# Each test empties the DB: a cached result from another test would be wrong (test_analytics_cache.py enables it)
+os.environ["ANALYTICS_CACHE_TTL_SECONDS"] = "0"
 from datetime import UTC, datetime
 
 import pytest
