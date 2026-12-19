@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { logout, useIsLoggedIn, useMe } from "./auth.ts";
 import { ErrorBoundary, ErrorMessage, Skeleton } from "./components.tsx";
-import { ADMIN, EXPLORE, INSIGHTS } from "./navigation.ts";
+import { Icon, Logo } from "./icons.tsx";
+import { ADMIN, EXPLORE, INSIGHTS, type MenuLink } from "./navigation.ts";
 import Login from "./pages/Login.tsx";
 import Register from "./pages/Register.tsx";
 
@@ -29,11 +30,11 @@ function PublicOnly() {
   return useIsLoggedIn() ? <Navigate to="/" replace /> : <Outlet />;
 }
 
-function MenuGroup({ title, links }: { title: string; links: { to: string; label: string }[] }) {
+function MenuGroup({ title, links }: { title: string; links: MenuLink[] }) {
   return (
     <div className="menu-group">
       <h2>{title}</h2>
-      {links.map((l) => <NavLink key={l.to} to={l.to} end={l.to === "/"}>{l.label}</NavLink>)}
+      {links.map((l) => <NavLink key={l.to} to={l.to} end={l.to === "/"}><Icon name={l.icon} />{l.label}</NavLink>)}
     </div>
   );
 }
@@ -56,8 +57,8 @@ function PrivateLayout() {
     <div className="layout">
       <a className="skip" href="#content">Skip to the content</a>
       <header className="sidebar">
-        <NavLink className="brand" to="/">Mappetit</NavLink>
-        <button className="menu-button" aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen(!menuOpen)}>Menu</button>
+        <NavLink className="brand" to="/"><Logo /></NavLink>
+        <button className="menu-button" aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen(!menuOpen)}><Icon name="menu" />Menu</button>
         <div id="menu" className={menuOpen ? "open" : undefined}>
           <nav aria-label="Main">
             <MenuGroup title="Explore" links={EXPLORE} />
@@ -65,8 +66,8 @@ function PrivateLayout() {
             {me.data?.role === "admin" && <MenuGroup title="Admin" links={ADMIN} />}
           </nav>
           <div className="account">
-            <NavLink to="/profile">{me.data?.username ?? "Profile"}</NavLink>
-            <button onClick={logout}>Log out</button>
+            <NavLink to="/profile"><span className="avatar" aria-hidden="true">{me.data?.username[0]}</span><span>{me.data?.username ?? "Profile"}</span></NavLink>
+            <button aria-label="Log out" title="Log out" onClick={logout}><Icon name="logout" /></button>
           </div>
         </div>
       </header>

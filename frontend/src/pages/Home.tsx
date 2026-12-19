@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useMe } from "../auth.ts";
 import { ErrorMessage, formatPercent, QualityNotice, QueryState, RecipeCard, Tile } from "../components.tsx";
+import { Icon } from "../icons.tsx";
 import { INSIGHTS } from "../navigation.ts";
 import { useAnalytics, useCountries, useRecipes } from "../queries.ts";
 import { MapArt } from "../WorldMap.tsx";
@@ -24,7 +25,7 @@ export default function Home() {
         <p>Hello, {me.data?.username}</p>
         <h1>What does the world cook?</h1>
         <p>Recipes from TheMealDB, country by country, compared with the data of REST Countries.</p>
-        <Link className="button" to="/map">Open the world map</Link>
+        <Link className="button" to="/map">Open the world map <Icon name="arrow" /></Link>
       </section>
       <ErrorMessage error={countries.error} />
       {summary && (
@@ -41,7 +42,7 @@ export default function Home() {
         </QueryState>
       )}
       <h2>Questions the data answers</h2>
-      <ul className="questions">{INSIGHTS.map((i) => <li key={i.to}><Link to={i.to}><strong>{i.question}</strong><span>{i.label}</span></Link></li>)}</ul>
+      <ul className="questions">{INSIGHTS.map((i) => <li key={i.to}><Link to={i.to}><Icon name={i.icon} /><strong>{i.question}</strong><span>{i.label}</span></Link></li>)}</ul>
       {countries.data && <QualityNotice quality={countries.data.quality} />}
     </>
   );

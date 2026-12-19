@@ -74,7 +74,7 @@ export function RecipePhoto({ recipe, size, alt = "" }: { recipe: Recipe; size: 
 export function RecipeCard({ recipe }: { recipe: Recipe }) {
   return (
     <Link className="recipe-card" to={`/recipes/${recipe.id}`}>
-      <RecipePhoto key={recipe.id} recipe={recipe} size="medium" />
+      <div className="frame"><RecipePhoto key={recipe.id} recipe={recipe} size="medium" /></div>
       <strong>{recipe.name}</strong>
       <span>{[recipe.area, recipe.category].filter(Boolean).join(" · ")}</span>
     </Link>
@@ -121,6 +121,11 @@ export function Pager({ page, meta, unit, onChange }: { page: number; meta?: Pag
   );
 }
 
+// State with a color and a text, so it never depends only on the color.
+export function Badge({ tone, children }: { tone: "good" | "warn" | "bad" | "busy"; children: ReactNode }) {
+  return <span className={`badge ${tone}`}>{children}</span>;
+}
+
 export function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="tile">
@@ -146,7 +151,7 @@ export function QualityNotice({ quality }: { quality: Quality }) {
   const sources = Object.entries(quality.sources) as [Source, NonNullable<Quality["sources"][Source]>][];
   return (
     <footer className={quality.degraded ? "notice warning" : "notice"} role={quality.degraded ? "alert" : undefined}>
-      {quality.degraded && <p><strong>⚠ Degraded data.</strong> A source is failing or out of date. You are seeing the last data we saved.</p>}
+      {quality.degraded && <p><strong>Degraded data.</strong> A source is failing or out of date. You are seeing the last data we saved.</p>}
       <p>{sources.map(([source, s]) => `${SOURCE_NAMES[source]}: ${formatAge(s.age_hours)}`).join(" · ")}</p>
       {quality.missing.length > 0 && (
         <details>

@@ -33,8 +33,11 @@ export default function Profile() {
   return (
     <>
       <PageHeader title="Profile" />
-      <section className="card">
-        <p><strong>{me.username}</strong> · {me.role} · since {new Date(me.created_at).toLocaleDateString()}</p>
+      <section className="card settings">
+        <div>
+          <h2>{me.username}</h2>
+          <p className="muted">{me.role === "admin" ? "Administrator" : "User"} since {new Date(me.created_at).toLocaleDateString()}</p>
+        </div>
         <form onSubmit={(e) => { e.preventDefault(); email.mutate(new FormData(e.currentTarget)); }}>
           <Field label="Email" name="email" type="email" maxLength={254} defaultValue={me.email ?? ""} />
           <ErrorMessage error={email.error} />
@@ -42,21 +45,28 @@ export default function Profile() {
           <button disabled={email.isPending}>Save email</button>
         </form>
       </section>
-      <section className="card">
-        <h2>Change password</h2>
+      <section className="card settings">
+        <div>
+          <h2>Change password</h2>
+          <p className="muted">You will have to log in again on all your devices.</p>
+        </div>
         <form onSubmit={(e) => { e.preventDefault(); password.mutate(new FormData(e.currentTarget)); }}>
           <NewPasswordField label="New password (min. 8 characters)" />
           <ErrorMessage error={password.error} />
           <button disabled={password.isPending}>Change password</button>
         </form>
       </section>
-      <section className="card">
-        <h2>Delete account</h2>
-        <p>You will lose access and the username cannot be used again.</p>
-        <ErrorMessage error={remove.error} />
-        <button className="danger" disabled={remove.isPending} onClick={() => confirm("Delete your account?") && remove.mutate()}>
-          Delete my account
-        </button>
+      <section className="card settings">
+        <div>
+          <h2>Delete account</h2>
+          <p className="muted">You will lose access and the username cannot be used again.</p>
+        </div>
+        <div>
+          <ErrorMessage error={remove.error} />
+          <button className="danger" disabled={remove.isPending} onClick={() => confirm("Delete your account?") && remove.mutate()}>
+            Delete my account
+          </button>
+        </div>
       </section>
     </>
   );

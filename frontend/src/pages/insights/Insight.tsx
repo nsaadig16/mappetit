@@ -14,7 +14,7 @@ export default function Insight({ answer, filters, query, empty, help, children 
     <>
       <PageHeader title={INSIGHTS.find((i) => i.to === pathname)?.question ?? ""}>{answer}</PageHeader>
       {filters && <div className="filters">{filters}</div>}
-      <section className="card">
+      <section className="card chart-card">
         <QueryState query={query} empty={empty}>{children}</QueryState>
         <p className="help"><strong>How to read it.</strong> {help}</p>
       </section>

@@ -25,7 +25,7 @@ export default function Size() {
       </>}
       help="Each dot is a country with recipes. Spearman's ρ goes from −1 to 1: near 0 there is no relation, near 1 both grow together."
     >
-      <p><strong>Spearman ρ = {correlation.data?.data.rho?.toFixed(2) ?? "—"}</strong> ({correlation.data?.data.n} countries)</p>
+      <p className="figure"><strong>{correlation.data?.data.rho?.toFixed(2) ?? "—"}</strong> Spearman ρ · {correlation.data?.data.n} countries</p>
       <CorrelationChart points={points} xLabel={LABELS[x]} logX={logX} />
       <DataTable head={["Country", LABELS[x], "Recipes"]} rows={points.map((p) => [p.name, p.x.toLocaleString("en", { maximumFractionDigits: 1 }), p.y])} />
     </Insight>

@@ -14,12 +14,12 @@ function CountsTable({ label, rows }: { label: string; rows: (Counts & { key: st
   return (
     <div className="table">
       <table>
-        <thead><tr><th>{label}</th><th>Requests</th><th>4xx</th><th>5xx</th><th>Error rate</th><th>Average ms</th></tr></thead>
+        <thead><tr><th>{label}</th><th className="num">Requests</th><th className="num">4xx</th><th className="num">5xx</th><th className="num">Error rate</th><th className="num">Average ms</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.key}>
-              <td>{r.key}</td><td>{r.requests}</td><td>{r.client_errors}</td><td>{r.server_errors}</td>
-              <td>{formatPercent(r.error_rate)}</td><td>{r.avg_duration_ms}</td>
+              <td>{r.key}</td><td className="num">{r.requests}</td><td className="num">{r.client_errors}</td><td className="num">{r.server_errors}</td>
+              <td className="num">{formatPercent(r.error_rate)}</td><td className="num">{r.avg_duration_ms}</td>
             </tr>
           ))}
         </tbody>
