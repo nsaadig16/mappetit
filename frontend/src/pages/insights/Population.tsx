@@ -27,7 +27,7 @@ export default function Population() {
       query={coverage} empty={recipes === 0}
       answer={top && <>{top.name} has {top.population.toFixed(0)}% of the people and {top.recipes.toFixed(0)}% of the recipes{region && ` of ${region}`}.</>}
       filters={<RegionFilter value={region} onChange={(v) => filters.setFilter("region", v)} />}
-      help={<>If the orange bar is longer than the blue one, there are more recipes than the population would suggest.{region && ` Up to ${MAX_ROWS} countries are shown, the ones with the most recipes.`}</>}
+      help={<>If the green bar is longer than the amber one, there are more recipes than the population would suggest.{region && ` Up to ${MAX_ROWS} countries are shown, the ones with the most recipes.`}</>}
     >
       <ShareChart rows={rows} />
       <DataTable head={[region ? "Country" : "Region", "% of population", "% of recipes"]} rows={rows.map((r) => [r.name, r.population.toFixed(1), r.recipes.toFixed(1)])} />

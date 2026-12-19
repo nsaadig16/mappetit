@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { Icon } from "../icons.tsx";
 import { countRecipes, PageHeader, Pager, QualityNotice, QueryState, RecipePhoto } from "../components.tsx";
 import { useCountries, useFilters, useRecipes, type CountryRow } from "../queries.ts";
 import WorldMap, { mapCountries } from "../WorldMap.tsx";
@@ -34,7 +35,7 @@ function CountryPanel({ entry, row, page, onPage, onClose }: { entry: Entry; row
   const recipes = useRecipes({ country: entry.id, page, limit: 8 }, row !== undefined);
   return (
     <>
-      <button className="link" onClick={onClose}>← All countries</button>
+      <button className="link back" onClick={onClose}><Icon name="back" />All countries</button>
       <h2>{entry.name}</h2>
       {row ? (
         <>
@@ -48,7 +49,7 @@ function CountryPanel({ entry, row, page, onPage, onClose }: { entry: Entry; row
             {(recipes.data?.meta.pages ?? 1) > 1 && <Pager page={page} meta={recipes.data?.meta} unit="recipes" onChange={onPage} />}
           </QueryState>
         </>
-      ) : <p>TheMealDB has no recipes from this country yet. Try one of the orange ones.</p>}
+      ) : <p>TheMealDB has no recipes from this country yet. Try one of the green ones.</p>}
     </>
   );
 }

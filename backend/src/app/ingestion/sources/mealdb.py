@@ -106,15 +106,7 @@ class MealDbETL(BaseETL):
             _id=int(raw["idMeal"]),  # Arriba com a text ("52772")
             name=name,
             category=_clean(raw.get("strCategory")),
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
             # Some recipes have no strArea but do have the country ("Laos"); the mapping also accepts names
-=======
-            # Moltes receptes arriben amb strArea null però amb strCountry ("Brazil"): el mapeig també casa per nom
->>>>>>> Stashed changes
-=======
-            # Moltes receptes arriben amb strArea null però amb strCountry ("Brazil"): el mapeig també casa per nom
->>>>>>> Stashed changes
             area=_clean(raw.get("strArea")) or _clean(raw.get("strCountry")),
             thumbnail_url=_clean(raw.get("strMealThumb")),
             tags=_tags(raw.get("strTags")),

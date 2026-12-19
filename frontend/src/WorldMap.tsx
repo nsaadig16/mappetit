@@ -5,13 +5,13 @@ import world from "./world.json";
 export const mapCountries = world.countries;
 // The frame is taller than the map (there is some sea above and below) so that a country has more room.
 const W = world.width;
-const H = 640;
+const H = 560;
 const TOP = (H - world.height) / 2;
 const MAX_ZOOM = 24;
 // From few to many recipes: one color, from light to dark (checked: each step can be told apart).
 const STEPS = [
-  { from: 1, color: "#ec8a58" }, { from: 6, color: "#d9621f" }, { from: 11, color: "#b04714" },
-  { from: 21, color: "#83310d" }, { from: 41, color: "#541d06" },
+  { from: 1, color: "#7cc4a5" }, { from: 6, color: "#4aa581" }, { from: 11, color: "#1f8460" },
+  { from: 21, color: "#0f6045" }, { from: 41, color: "#083a2a" },
 ];
 const stepLabel = (i: number) => (STEPS[i + 1] ? `${STEPS[i].from}–${STEPS[i + 1].from - 1}` : `${STEPS[i].from}+`);
 const colorOf = (recipes: number) => STEPS.findLast((s) => recipes >= s.from)?.color;
@@ -117,7 +117,7 @@ export default function WorldMap({ recipes, selected, onSelect }: { recipes: Map
           <button className="secondary" disabled={view.k <= 1} onClick={() => setView(WORLD)}>Whole world</button>
         </div>
         <ul className="map-legend" aria-label="Recipes per country">
-          <li><i style={{ background: "#cfd8d3" }} />None</li>
+          <li><i style={{ background: "var(--land)" }} />None</li>
           {STEPS.map((s, i) => <li key={s.from}><i style={{ background: s.color }} />{stepLabel(i)}</li>)}
         </ul>
       </div>
@@ -125,7 +125,10 @@ export default function WorldMap({ recipes, selected, onSelect }: { recipes: Map
   );
 }
 
-// Plain outline of the world, as decoration.
+// World made of dots, as decoration.
 export function MapArt() {
-  return <svg className="map-art" viewBox={`0 0 ${W} ${world.height}`} aria-hidden="true"><path d={mapCountries.map((c) => c.d).join("")} /></svg>;
+  return <svg className="map-art" viewBox={`0 0 ${W} ${world.height}`} aria-hidden="true">
+    <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="2" /></pattern>
+    <path fill="url(#dots)" d={mapCountries.map((c) => c.d).join("")} />
+  </svg>;
 }

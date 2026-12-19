@@ -16,6 +16,8 @@ El navegador sempre crida `/api/...`; nginx (o Vite en desenvolupament) ho reenv
 | `src/navigation.ts` | Apartats del menú |
 | `src/queries.ts` | Consultes a l'API i filtres desats a la URL |
 | `src/components.tsx` | Peces comunes: formularis, filtres, targetes de recepta, avisos de qualitat |
+| `src/icons.tsx` | Icones del menú i logotip |
+| `src/style.css` | Tots els estils; els colors, les ombres i els radis són variables a `:root` |
 | `src/charts.tsx` | Gràfics i taules |
 | `src/WorldMap.tsx` | Mapamundi: zoom, arrossegar i triar país |
 | `src/world.json` | Formes dels països, generades amb `scripts/build-map.mjs` (les instruccions són al fitxer) |
