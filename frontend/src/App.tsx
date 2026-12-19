@@ -2,9 +2,12 @@ import { Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom";
 import { logout, useIsLoggedIn, useMe } from "./auth.ts";
 import { ErrorMessage } from "./components.tsx";
 import Dashboard from "./pages/Dashboard.tsx";
+import Etl from "./pages/Etl.tsx";
 import Login from "./pages/Login.tsx";
 import Profile from "./pages/Profile.tsx";
+import RawData from "./pages/RawData.tsx";
 import Register from "./pages/Register.tsx";
+import Usage from "./pages/Usage.tsx";
 import Users from "./pages/Users.tsx";
 
 // Login and register: whoever is already logged in goes to the dashboard.
@@ -24,7 +27,14 @@ function PrivateLayout() {
         <nav>
           <NavLink to="/" end>Dashboard</NavLink>
           <NavLink to="/profile">Profile</NavLink>
-          {me.data?.role === "admin" && <NavLink to="/admin/users">Users</NavLink>}
+          {me.data?.role === "admin" && (
+            <>
+              <NavLink to="/admin/users">Users</NavLink>
+              <NavLink to="/admin/etl">ETL</NavLink>
+              <NavLink to="/admin/usage">Usage</NavLink>
+              <NavLink to="/admin/raw">Raw data</NavLink>
+            </>
+          )}
         </nav>
         <span>{me.data?.username}</span>
         <button className="secondary" onClick={logout}>Log out</button>
@@ -53,6 +63,9 @@ export default function App() {
         <Route path="/profile" element={<Profile />} />
         <Route element={<AdminOnly />}>
           <Route path="/admin/users" element={<Users />} />
+          <Route path="/admin/etl" element={<Etl />} />
+          <Route path="/admin/usage" element={<Usage />} />
+          <Route path="/admin/raw" element={<RawData />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

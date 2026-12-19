@@ -3,6 +3,26 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 export type Role = "user" | "admin";
 export type User = { id: string; username: string; email: string | null; role: Role; created_at: string };
 export type Page<T> = { data: T[]; meta: { page: number; limit: number; total: number; pages: number } };
+export type Source = "mealdb" | "countries";
+export type Quality = {
+  degraded: boolean;
+  sources: Partial<Record<Source, { last_success: string | null; age_hours: number | null; last_error: string | null }>>;
+  missing: string[];
+};
+export type Envelope<T> = { data: T; meta: Record<string, unknown>; quality: Quality };
+export type Health = {
+  status: "ok" | "degraded" | "down";
+  sources: Partial<Record<Source, {
+    status: "ok" | "stale" | "failing" | "no_data";
+    running: boolean;
+    last_success: string | null;
+    age_hours: number | null;
+    last_error: string | null;
+    last_error_at: string | null;
+    next_run: string | null;
+  }>>;
+};
+export const SOURCE_NAMES: Record<Source, string> = { mealdb: "TheMealDB", countries: "REST Countries" };
 export type Session = { access_token: string; refresh_token: string };
 type ApiError = {
   error?: { code: string; message: string; details: { field: string; issue: string }[] | null };

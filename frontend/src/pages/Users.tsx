@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type Page, type Role, type User } from "../api.ts";
-import { ErrorMessage, Field, NewPasswordField, NewUsernameField } from "../components.tsx";
+import { ErrorMessage, Field, NewPasswordField, NewUsernameField, Pager } from "../components.tsx";
 
 // Admin page: list (with role filter and pages), create, edit, change role and delete users.
 export default function Users() {
@@ -44,7 +44,6 @@ export default function Users() {
   });
   const remove = useMutation({ mutationFn: (id: string) => api.delete(`/users/${id}`), onSuccess: refresh });
 
-  const pages = Math.max(users.data?.meta.pages ?? 1, 1);
   return (
     <>
       <h1>Users</h1>
@@ -108,11 +107,7 @@ export default function Users() {
             </tbody>
           </table>
         </div>
-        <div className="pager">
-          <button className="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-          <span>Page {page} of {pages} · {users.data?.meta.total ?? 0} users</span>
-          <button className="secondary" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
-        </div>
+        <Pager page={page} meta={users.data?.meta} unit="users" onChange={setPage} />
       </section>
     </>
   );
