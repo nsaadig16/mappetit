@@ -1,7 +1,8 @@
-"""Mapeig strArea (TheMealDB) -> cca3 (REST Countries): per gentilici + taula d'excepcions manuals."""
+"""Mapeig strArea (TheMealDB) -> cca3 (REST Countries): taula manual, gentilici i nom del país."""
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 
 import structlog
 from pymongo import UpdateOne
@@ -55,41 +56,54 @@ class AreaMapping:
     unmapped: list[str] = field(default_factory=list)
 
 
-def map_areas(areas: Iterable[str], demonyms: Mapping[str, str | None]) -> AreaMapping:
-    """Assigna països a cada àrea: primer la taula manual i, si no hi és, el gentilici (sense distingir majúscules).
+def map_areas(areas: Iterable[str], countries: Mapping[str, Mapping[str, Any]]) -> AreaMapping:
+    """Assigna països a cada àrea, sense distingir majúscules, en aquest ordre:
 
-    `demonyms` és `{cca3: gentilici}`. Un gentilici compartit dona tots els països que el tenen.
-    Els codis manuals que no existeixen a `countries` s'ignoren (encara no hi ha dades o el país ha canviat).
+    1. la taula manual (`MANUAL_AREA_MAP`);
+    2. el gentilici del país (`Italian` -> ITA); un gentilici compartit dona tots els països que el tenen;
+    3. el nom del país, comú o oficial (`France` -> FRA): TheMealDB també fa servir noms de país com a àrea.
+
+    `countries` és `{cca3: {"demonym", "name_common", "name_official"}}`. Els codis manuals que no són a
+    `countries` s'ignoren (encara no hi ha dades o el país ha canviat).
     """
     by_demonym: dict[str, list[str]] = {}
-    for cca3, demonym in demonyms.items():
-        if demonym:
-            by_demonym.setdefault(demonym.strip().casefold(), []).append(cca3)
+    by_name: dict[str, list[str]] = {}
+    for cca3, doc in countries.items():
+        if doc.get("demonym"):
+            by_demonym.setdefault(doc["demonym"].strip().casefold(), []).append(cca3)
+        for field_name in ("name_common", "name_official"):
+            name = doc.get(field_name)
+            if name and cca3 not in by_name.get(name.strip().casefold(), []):
+                by_name.setdefault(name.strip().casefold(), []).append(cca3)
 
     result = AreaMapping()
     for area in sorted(set(areas)):
         key = area.strip().casefold()
+        pairs: list[tuple[str, MappingMethod]]
         if key in MANUAL_AREA_MAP:
-            pairs = [(cca3, "manual") for cca3 in MANUAL_AREA_MAP[key] if cca3 in demonyms]
+            pairs = [(cca3, "manual") for cca3 in MANUAL_AREA_MAP[key] if cca3 in countries]
+        elif key in by_demonym:
+            pairs = [(cca3, "demonym") for cca3 in sorted(by_demonym[key])]
         else:
-            pairs = [(cca3, "demonym") for cca3 in sorted(by_demonym.get(key, []))]
+            pairs = [(cca3, "name") for cca3 in sorted(by_name.get(key, []))]
         if pairs:
-            result.mapped[area] = pairs  # type: ignore[assignment]
+            result.mapped[area] = pairs
         else:
             result.unmapped.append(area)
     return result
 
 
 async def rebuild_area_map(db: AsyncDatabase, now: datetime) -> AreaMapping:
-    """Recalcula `area_country_map` a partir de les àrees de `meals` i dels gentilicis de `countries` (idempotent).
+    """Recalcula `area_country_map` a partir de les àrees de `meals` i dels gentilicis i noms de `countries` (idempotent).
 
-    Es crida en acabar l'ETL de qualsevol de les dues fonts: el mapeig depèn de totes dues.
+    Es crida en arrencar l'API i en acabar l'ETL de qualsevol de les dues fonts: el mapeig depèn de totes dues.
     Primer s'escriuen les parelles vàlides i després s'esborren les que ja no ho són, de manera que
     una consulta concurrent mai veu la col·lecció buida.
     """
     areas = [a for a in await db[MEALS].distinct("area") if isinstance(a, str) and a.strip()]
-    demonyms = {doc["_id"]: doc.get("demonym") async for doc in db[COUNTRIES].find({}, {"demonym": 1})}
-    mapping = map_areas(areas, demonyms)
+    names = {"demonym": 1, "name_common": 1, "name_official": 1}
+    countries = {doc["_id"]: doc async for doc in db[COUNTRIES].find({}, names)}
+    mapping = map_areas(areas, countries)
 
     pairs = [(area, cca3, method) for area, codes in mapping.mapped.items() for cca3, method in codes]
     if pairs:

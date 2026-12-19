@@ -51,6 +51,7 @@ services:
     build: ./backend
     volumes:
       - ./backend/src:/app/src
+      - ./backend/tests:/app/tests
     env_file: .env
     depends_on:
       mongo1: { condition: service_healthy }
