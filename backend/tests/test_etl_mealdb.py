@@ -66,6 +66,8 @@ def test_transform_meal() -> None:
     assert doc.tags == ["Paella", "Rice"]
 
 
+<<<<<<< Updated upstream
+<<<<<<< Updated upstream
 # Steps one per line, only web links, and the country is used when there is no area.
 def test_transform_text_links_and_country() -> None:
     doc = MealDbETL().transform(
@@ -76,6 +78,19 @@ def test_transform_text_links_and_country() -> None:
     assert doc.instructions == "Mix well.\nServe."
     assert doc.youtube_url == "https://www.youtube.com/watch?v=x"
     assert doc.source_url is None
+=======
+=======
+>>>>>>> Stashed changes
+def test_transform_uses_country_when_area_is_missing() -> None:
+    """Sense strArea es fa servir strCountry; si hi ha strArea, té prioritat; sense cap dels dos, None."""
+    etl = MealDbETL()
+    assert etl.transform(meal("1", "Feijoada", strArea=None, strCountry="Brazil")).area == "Brazil"
+    assert etl.transform(meal("2", "Paella", strCountry="Spain")).area == "Spanish"
+    assert etl.transform(meal("3", "Soup", strArea="", strCountry=None)).area is None
+<<<<<<< Updated upstream
+>>>>>>> Stashed changes
+=======
+>>>>>>> Stashed changes
 
 
 @respx.mock

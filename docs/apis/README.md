@@ -49,6 +49,8 @@ i no alterar els avisos de copyright de les imatges (`strMealThumb`).
 - Els ingredients arriben en 20 parells de columnes `strIngredient1..20` / `strMeasure1..20`;
   les posicions no utilitzades venen com a cadena buida o `null`.
 - `idMeal` arriba com a text.
+- Algunes receptes (190 de 790 el 2026-12-16) tenen `strArea` a `null` però sí `strCountry`
+  (p. ex. `Brazil`): l'ETL el fa servir com a àrea.
 - `list.php?a=list` retorna 195 àrees amb `strArea` i `strCountry`. Hi ha gentilicis repetits
   per a països diferents ("Dominican": Dominica i República Dominicana; "Congolese": les dues
   Repúbliques del Congo; "Channel Islander": Guernsey i Jersey), de manera que **una àrea pot
