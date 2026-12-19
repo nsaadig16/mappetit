@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, type Page } from "../api.ts";
-import { ErrorMessage, Pager } from "../components.tsx";
+import { api, type Page } from "../../api.ts";
+import { ErrorMessage, PageHeader, Pager } from "../../components.tsx";
 
 const TABLES = { meals: "Recipes", countries: "Countries", area_country_map: "Area to country map", etl_runs: "ETL runs" };
 
@@ -16,8 +16,8 @@ export default function RawData() {
   });
   return (
     <>
-      <h1>Raw data</h1>
-      <section>
+      <PageHeader title="Raw data" />
+      <section className="card">
         <label className="filter">
           Collection
           <select value={table} onChange={(e) => { setTable(e.target.value); setPage(1); }}>

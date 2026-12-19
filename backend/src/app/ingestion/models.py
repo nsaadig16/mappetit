@@ -63,6 +63,9 @@ class Meal(Document):
     thumbnail_url: str | None = None
     tags: list[str] = Field(default_factory=list)
     ingredients: list[MealIngredient] = Field(default_factory=list)
+    instructions: str | None = None
+    youtube_url: str | None = None
+    source_url: str | None = None
 
     # Camps de control: els omple BaseETL (upsert_documents), no la font
     content_hash: str | None = None

@@ -22,6 +22,7 @@ from app.ingestion.router import router as etl_router
 from app.ingestion.scheduler import start_scheduler, stop_scheduler
 from app.logging import setup_logging
 from app.middleware import request_id_middleware, usage_middleware
+from app.recipes.router import router as recipes_router
 from app.users.router import router as users_router
 
 setup_logging()
@@ -57,5 +58,6 @@ app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(etl_router)
 app.include_router(analytics_router)
+app.include_router(recipes_router)
 app.include_router(admin_router)
 app.include_router(health_router)

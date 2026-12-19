@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, type Page, type Role, type User } from "../api.ts";
-import { ErrorMessage, Field, NewPasswordField, NewUsernameField, Pager } from "../components.tsx";
+import { api, type Page, type Role, type User } from "../../api.ts";
+import { ErrorMessage, Field, NewPasswordField, NewUsernameField, PageHeader, Pager } from "../../components.tsx";
 
 // Admin page: list (with role filter and pages), create, edit, change role and delete users.
 export default function Users() {
@@ -46,8 +46,8 @@ export default function Users() {
 
   return (
     <>
-      <h1>Users</h1>
-      <section>
+      <PageHeader title="Users" />
+      <section className="card">
         <h2>Create user</h2>
         <form className="row" onSubmit={(e) => { e.preventDefault(); create.mutate({ form: e.currentTarget }); }}>
           <NewUsernameField />
@@ -64,7 +64,7 @@ export default function Users() {
       </section>
 
       {editing && (
-        <section>
+        <section className="card">
           <h2>Edit {editing.username}</h2>
           <form key={editing.id} className="row" onSubmit={(e) => { e.preventDefault(); edit.mutate({ id: editing.id, data: new FormData(e.currentTarget) }); }}>
             <Field label="Email" name="email" type="email" maxLength={254} defaultValue={editing.email ?? ""} autoFocus />
@@ -76,7 +76,7 @@ export default function Users() {
         </section>
       )}
 
-      <section>
+      <section className="card">
         <label className="filter">
           Filter by role
           <select value={role} onChange={(e) => { setRole(e.target.value as Role | ""); setPage(1); }}>

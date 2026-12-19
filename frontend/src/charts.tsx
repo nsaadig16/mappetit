@@ -1,7 +1,8 @@
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
+import { Link } from "react-router-dom";
 
 // One color per source, the same in all the charts (pair checked for color blindness).
-const COUNTRIES_COLOR = "#257de0";
+export const COUNTRIES_COLOR = "#257de0";
 const MEALDB_COLOR = "#f47230";
 const GRID = "#e6e4dc";
 const AXIS = { stroke: "#8a938e", tick: { fill: "#4d5a53", fontSize: 13 } };
@@ -35,24 +36,28 @@ export function ShareChart({ rows }: { rows: ShareRow[] }) {
         <YAxis type="category" dataKey="name" width={120} interval={0} {...AXIS} />
         <Tooltip formatter={(v) => `${Number(v).toFixed(1)}%`} cursor={{ fill: "#f6f5f1" }} />
         <Legend formatter={legendText} verticalAlign="top" />
-        <Bar dataKey="population" name="Population (REST Countries)" fill={COUNTRIES_COLOR} barSize={14} radius={[0, 4, 4, 0]} />
-        <Bar dataKey="recipes" name="Recipes (TheMealDB)" fill={MEALDB_COLOR} barSize={14} radius={[0, 4, 4, 0]} />
+        <Bar dataKey="population" name="Population (REST Countries)" fill={COUNTRIES_COLOR} barSize={14} radius={[0, 4, 4, 0]} isAnimationActive={false} />
+        <Bar dataKey="recipes" name="Recipes (TheMealDB)" fill={MEALDB_COLOR} barSize={14} radius={[0, 4, 4, 0]} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
   );
 }
 
-export function IngredientsChart({ rows }: { rows: { ingredient: string; recipes: number }[] }) {
+export type BarRow = { name: string; value: number; text?: string; note?: string; to?: string };
+
+// Ranking as horizontal bars. It is a normal list, so it needs no separate table and adapts to any width.
+export function BarList({ rows, color = MEALDB_COLOR }: { rows: BarRow[]; color?: string }) {
+  const max = Math.max(...rows.map((r) => r.value)) || 1;
   return (
-    <ResponsiveContainer width="100%" height={rows.length * 30 + 40}>
-      <BarChart data={rows} layout="vertical" margin={{ left: 8, right: 24 }}>
-        <CartesianGrid stroke={GRID} horizontal={false} />
-        <XAxis type="number" allowDecimals={false} {...AXIS} />
-        <YAxis type="category" dataKey="ingredient" width={130} interval={0} {...AXIS} />
-        <Tooltip cursor={{ fill: "#f6f5f1" }} />
-        <Bar dataKey="recipes" name="Recipes" fill={MEALDB_COLOR} barSize={16} radius={[0, 4, 4, 0]} />
-      </BarChart>
-    </ResponsiveContainer>
+    <ol className="bars">
+      {rows.map((r) => (
+        <li key={r.name} title={r.note}>
+          <span>{r.to ? <Link to={r.to}>{r.name}</Link> : r.name}</span>
+          <div className="bar-track" aria-hidden="true"><div style={{ width: `${(100 * r.value) / max}%`, background: color }} /></div>
+          <b>{r.text ?? r.value.toLocaleString("en")}</b>
+        </li>
+      ))}
+    </ol>
   );
 }
 

@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, publicApi, SOURCE_NAMES, type Health, type Page, type Source } from "../api.ts";
-import { ErrorMessage, formatAge, formatDate, Pager } from "../components.tsx";
+import { api, publicApi, SOURCE_NAMES, type Health, type Page, type Source } from "../../api.ts";
+import { ErrorMessage, formatAge, formatDate, PageHeader, Pager } from "../../components.tsx";
 
 type Run = {
   run_id: string; trigger: string; status: "running" | "success" | "failed"; started_at: string;
@@ -28,7 +28,7 @@ function SourcePanel({ source, health }: { source: Source; health?: Health["sour
     ]),
   });
   return (
-    <section>
+    <section className="card">
       <h2>{SOURCE_NAMES[source]}</h2>
       {health && (
         <>
@@ -66,7 +66,7 @@ export default function Etl() {
   });
   return (
     <>
-      <h1>Data sources</h1>
+      <PageHeader title="Data sources" />
       <ErrorMessage error={health.error} />
       {(Object.keys(SOURCE_NAMES) as Source[]).map((source) => <SourcePanel key={source} source={source} health={health.data?.sources[source]} />)}
     </>
