@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { api } from "../api.ts";
-import { ErrorMessage, formatPercent, Tile } from "../components.tsx";
+import { api } from "../../api.ts";
+import { ErrorMessage, formatPercent, PageHeader, Tile } from "../../components.tsx";
 
 type Counts = { requests: number; client_errors: number; server_errors: number; error_rate: number | null; avg_duration_ms: number | null };
 type Report = {
@@ -14,12 +14,12 @@ function CountsTable({ label, rows }: { label: string; rows: (Counts & { key: st
   return (
     <div className="table">
       <table>
-        <thead><tr><th>{label}</th><th>Requests</th><th>4xx</th><th>5xx</th><th>Error rate</th><th>Average ms</th></tr></thead>
+        <thead><tr><th>{label}</th><th className="num">Requests</th><th className="num">4xx</th><th className="num">5xx</th><th className="num">Error rate</th><th className="num">Average ms</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.key}>
-              <td>{r.key}</td><td>{r.requests}</td><td>{r.client_errors}</td><td>{r.server_errors}</td>
-              <td>{formatPercent(r.error_rate)}</td><td>{r.avg_duration_ms}</td>
+              <td>{r.key}</td><td className="num">{r.requests}</td><td className="num">{r.client_errors}</td><td className="num">{r.server_errors}</td>
+              <td className="num">{formatPercent(r.error_rate)}</td><td className="num">{r.avg_duration_ms}</td>
             </tr>
           ))}
         </tbody>
@@ -39,7 +39,7 @@ export default function Usage() {
   const summary = usage.data?.summary;
   return (
     <>
-      <h1>API usage</h1>
+      <PageHeader title="API usage" />
       <label className="filter">
         Period
         <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
@@ -50,15 +50,15 @@ export default function Usage() {
       {usage.data && summary && (
         <>
           <div className="tiles">
-            <Tile label="Requests" value={summary.requests.toLocaleString()} />
+            <Tile label="Requests" value={summary.requests.toLocaleString("en")} />
             <Tile label="Error rate" value={formatPercent(summary.error_rate)} note={`${summary.client_errors} client (4xx) · ${summary.server_errors} server (5xx)`} />
             <Tile label="Average time" value={summary.avg_duration_ms === null ? "—" : `${summary.avg_duration_ms} ms`} />
           </div>
-          <section>
+          <section className="card">
             <h2>By endpoint</h2>
             <CountsTable label="Endpoint" rows={usage.data.by_endpoint.map((e) => ({ ...e, key: `${e.method} ${e.path}` }))} />
           </section>
-          <section>
+          <section className="card">
             <h2>By user</h2>
             <CountsTable label="User" rows={usage.data.by_user.map((u) => ({ ...u, key: u.username ?? u.user_id ?? "(not logged in)" }))} />
           </section>

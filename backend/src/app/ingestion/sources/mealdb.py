@@ -23,6 +23,20 @@ def _clean(value: Any) -> str | None:
     return value or None
 
 
+# Web address, or None: the frontend shows it as a link, so any other scheme (javascript:...) is dropped.
+def _url(value: Any) -> str | None:
+    url = _clean(value)
+    return url if url and url.lower().startswith(("https://", "http://")) else None
+
+
+# Preparation text: one step per line, without empty lines.
+def _instructions(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    lines = (" ".join(line.split()) for line in value.splitlines())
+    return "\n".join(line for line in lines if line) or None
+
+
 def normalize_ingredient(name: Any) -> str | None:
     """Ingredient en minúscules i amb els espais normalitzats ("  Olive  Oil " -> "olive oil")."""
     cleaned = _clean(name)
@@ -94,8 +108,12 @@ class MealDbETL(BaseETL):
             _id=int(raw["idMeal"]),  # Arriba com a text ("52772")
             name=name,
             category=_clean(raw.get("strCategory")),
-            area=_clean(raw.get("strArea")),
+            # Some recipes have no strArea but do have the country ("Laos"); the mapping also accepts names
+            area=_clean(raw.get("strArea")) or _clean(raw.get("strCountry")),
             thumbnail_url=_clean(raw.get("strMealThumb")),
             tags=_tags(raw.get("strTags")),
             ingredients=_ingredients(raw),
+            instructions=_instructions(raw.get("strInstructions")),
+            youtube_url=_url(raw.get("strYoutube")),
+            source_url=_url(raw.get("strSource")),
         )

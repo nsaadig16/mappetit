@@ -298,7 +298,7 @@ async def coverage(
 # --- GET /analytics/ingredients/top -----------------------------------------------------------
 
 
-async def _areas_for_filters(
+async def areas_for_filters(
     db: AsyncDatabase, area: str | None, region: str | None, country: str | None
 ) -> tuple[list[str] | None, dict[str, Any], list[str], bool]:
     """Resol els filtres d'àrea, regió i país a una llista d'àrees (None = totes).
@@ -338,7 +338,7 @@ async def top_ingredients(
     params: PageParams,
 ) -> Envelope[TopIngredientsData]:
     """Ingredients més freqüents de les receptes que compleixen els filtres, paginats."""
-    areas, filters, missing, cross = await _areas_for_filters(db, area, region, country)
+    areas, filters, missing, cross = await areas_for_filters(db, area, region, country)
     if category is not None:
         filters["category"] = await validate_category(db, category)
 
@@ -370,7 +370,7 @@ async def top_ingredients(
 
 async def categories(db: AsyncDatabase, area: str | None, region: str | None) -> Envelope[CategoriesData]:
     """Distribució de les receptes per categoria, opcionalment d'una àrea o d'una regió."""
-    areas, filters, missing, cross = await _areas_for_filters(db, area, region, None)
+    areas, filters, missing, cross = await areas_for_filters(db, area, region, None)
     counts: list[tuple[str | None, int]] = []
     if areas is None or areas:
         counts = await q.recipes_by_category(db, q.meal_match(areas))
