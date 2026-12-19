@@ -11,8 +11,8 @@ from typing import Any
 
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.analytics import cache, stats
 from app.analytics import queries as q
-from app.analytics import stats
 from app.analytics.schemas import (
     CategoriesData,
     CategoryCount,
@@ -447,11 +447,34 @@ async def growth(
 async def similarity(
     db: AsyncDatabase, areas: str | None, region: str | None, min_recipes: int, top: int
 ) -> Envelope[SimilarityData]:
-    """Matriu de Jaccard entre cuines a partir dels seus conjunts d'ingredients."""
+    """Matriu de Jaccard entre cuines; el càlcul es llegeix de la cache Redis si ja s'ha fet (vegeu `cache.py`)."""
+    # Els filtres de text no distingeixen majúscules: "italian" i "Italian" comparteixen entrada
+    params = {
+        "areas": areas.casefold() if areas is not None else None,
+        "region": region.casefold() if region is not None else None,
+        "min_recipes": min_recipes,
+        "top": top,
+    }
+    gen, cached = await cache.get_similarity(params)
+    if cached is not None:
+        data = SimilarityData.model_validate(cached["data"])
+        filters, missing = cached["filters"], cached["missing"]
+    else:
+        data, filters, missing = await _compute_similarity(db, areas, region, min_recipes, top)
+        value = {"data": data.model_dump(mode="json"), "filters": filters, "missing": missing}
+        await cache.set_similarity(gen, params, value)
+    # `quality` sempre es recalcula: l'estat de les fonts pot canviar sense que canviïn les dades
+    sources = BOTH_SOURCES if region is not None else MEALDB_ONLY
+    return Envelope(data=data, meta={"filters": filters}, quality=await build_quality(db, sources, missing))
+
+
+async def _compute_similarity(
+    db: AsyncDatabase, areas: str | None, region: str | None, min_recipes: int, top: int
+) -> tuple[SimilarityData, dict[str, Any], list[str]]:
+    """Calcula la matriu de Jaccard; retorna les dades, els filtres aplicats i el que falta."""
     recipes = await q.recipes_by_area(db)
     missing: list[str] = []
     filters: dict[str, Any] = {"min_recipes": min_recipes}
-    cross = region is not None
 
     if areas is not None:
         selected = [canonical(a, recipes, "areas") for a in parse_list(areas, "areas", 2, MAX_AREAS)]
@@ -460,9 +483,9 @@ async def similarity(
         selected = [a for a in recipes if a.casefold() not in NON_CUISINE_AREAS]
     if region is not None:
         filters["region"] = await validate_region(db, region)
-        data = await load_cross(db, recipes)
-        missing.extend(m for m in data.missing if not m.startswith("mealdb"))
-        in_region = data.areas_in(set(data.in_region(filters["region"])))
+        cross_data = await load_cross(db, recipes)
+        missing.extend(m for m in cross_data.missing if not m.startswith("mealdb"))
+        in_region = cross_data.areas_in(set(cross_data.in_region(filters["region"])))
         selected = [a for a in selected if a in in_region]
 
     few = {a: recipes[a] for a in selected if recipes[a] < min_recipes}
@@ -481,18 +504,15 @@ async def similarity(
     sets = await q.ingredient_sets_by_area(db, selected) if selected else {}
     sets = {a: sets.get(a, set()) for a in selected}
     pairs = sorted(stats.pairwise_jaccard(sets), key=lambda p: (-p[2], p[0], p[1]))
-    return Envelope(
-        data=SimilarityData(
-            areas=[Cuisine(area=a, recipes=recipes[a], ingredients=len(sets[a])) for a in selected],
-            matrix=stats.similarity_matrix(selected, sets),
-            top_pairs=[
-                CuisinePair(a=a, b=b, jaccard=stats.rounded(j), shared_ingredients=shared)  # type: ignore[arg-type]
-                for a, b, j, shared in pairs[:top]
-            ],
-        ),
-        meta={"filters": filters},
-        quality=await build_quality(db, BOTH_SOURCES if cross else MEALDB_ONLY, missing),
+    data = SimilarityData(
+        areas=[Cuisine(area=a, recipes=recipes[a], ingredients=len(sets[a])) for a in selected],
+        matrix=stats.similarity_matrix(selected, sets),
+        top_pairs=[
+            CuisinePair(a=a, b=b, jaccard=stats.rounded(j), shared_ingredients=shared)  # type: ignore[arg-type]
+            for a, b, j, shared in pairs[:top]
+        ],
     )
+    return data, filters, missing
 
 
 # --- GET /analytics/neighbours ------------------------------------------------------------------

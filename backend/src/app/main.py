@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.admin.router import router as admin_router
 from app.admin.service import flush_requests
+from app.analytics import cache as analytics_cache
 from app.analytics.router import router as analytics_router
 from app.auth.router import router as auth_router
 from app.auth.service import ensure_bootstrap_admin
@@ -29,16 +30,18 @@ setup_logging()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """En arrencar: índexs, admin inicial, ETL interromputs, mapeig d'àrees i scheduler; en aturar: scheduler i clients."""
+    """En arrencar: índexs, admin inicial, ETL interromputs, mapeig d'àrees, cache i scheduler; en aturar: scheduler i clients."""
     await init_db()
     await ensure_bootstrap_admin(db)
     await mark_interrupted_runs(db)
     # Amb les dades que ja hi ha: un canvi del mapeig s'aplica sense esperar cap ETL
     await rebuild_area_map(db, datetime.now(UTC))
+    await analytics_cache.invalidate()  # Les dades o el codi poden haver canviat amb l'API aturada
     await start_scheduler(db)
     yield
     stop_scheduler()
     await close_client()
+    await analytics_cache.close()
     await flush_requests()
     await close_db()
 

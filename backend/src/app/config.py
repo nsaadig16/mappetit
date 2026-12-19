@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # Desactivat als tests: el scheduler no ha de cridar les APIs reals
     etl_scheduler_enabled: bool = True
 
+    # Cache Redis de /analytics/similarity: segons de vida de cada entrada (0 la desactiva)
+    analytics_cache_ttl_seconds: int = 21600
+
     # CORS i logs
     cors_origins: str = "http://localhost:5173"
     log_level: str = "INFO"
