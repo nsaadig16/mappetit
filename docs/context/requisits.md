@@ -119,7 +119,7 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 ## Millores opcionals (no obligatòries, poden pujar la nota del criteri)
 - [ ] Circuit breaker per font externa
 - [ ] Rate limiting per usuari
-- [ ] CI que executa els tests (ja tenim `.github/workflows/ci.yml`)
+- [x] CI que executa els tests a cada push i PR [`.github/workflows/ci.yml`]
 - [ ] Actualitzacions en directe al dashboard (WebSockets / SSE)
 - [ ] Rotació del token de refresc
 

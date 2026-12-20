@@ -100,8 +100,8 @@ label { display: grid; gap: 0.375rem; font-size: 0.875rem; font-weight: 550; }
 .filters form label { flex: 1; }
 .filter { width: min(100%, 14rem); margin-bottom: 1.25rem; }
 .filters .filter { margin-bottom: 0; }
-input, select, button, .button { font: inherit; font-size: 0.9375rem; min-height: 2.625rem; min-width: 0; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s; }
-input, select { width: 100%; padding: 0.5rem 0.75rem; font-weight: 400; border-color: #87958e; }
+input, select, button, .button { font: inherit; font-size: 0.9375rem; min-height: 2.625rem; min-width: 0; border: 1px solid var(--line-strong); border-radius: 8px; transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s; }
+input, select { width: 100%; padding: 0.5rem 0.75rem; font-weight: 400; border-color: #87958e; background: var(--surface); color: var(--ink); }
 input::placeholder { color: #6d7b74; }
 input:hover, select:hover { border-color: #5f6f67; }
 input:focus, select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px #126b4d33; }
