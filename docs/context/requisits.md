@@ -112,7 +112,7 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 - [ ] Cada petició té un identificador que apareix a totes les seves línies de log
 - [ ] Mai es loguegen contrasenyes ni tokens
 - [x] Mínim 10 tests automàtics, que cobreixin:
-  - [ ] autenticació
+  - [x] autenticació [`tests/test_auth.py`, `tests/test_users.py`]
   - [x] un ETL amb l'API externa mockejada [`tests/test_etl_*.py`]
   - [x] dos endpoints analítics [`tests/test_analytics.py`]
 
@@ -142,8 +142,8 @@ Mòduls opcionals E (gRPC) i F (quàntica): **descartats**.
 - [ ] Hores dedicades per cada membre a cada mòdul
 
 ### Repositori (GitHub)
-- [ ] README amb instal·lació, exemples de crides a l'API i plantilla de variables d'entorn
-- [ ] Tests automàtics inclosos
+- [x] README amb instal·lació, exemples de crides a l'API i plantilla de variables d'entorn [`README.md`]
+- [x] Tests automàtics inclosos [`backend/tests/`, `frontend/src/*.test.ts`]
 - [ ] L'historial de commits mostra la feina dels dos membres
 
 ### Presentació (diapositives en PDF)
