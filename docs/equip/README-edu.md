@@ -36,11 +36,13 @@ Les tasques estan **en ordre**: fes-les de dalt a baix.
    - [x] Fonts i ETL (`/admin/etl`), ús de l'API (`/admin/usage`) i dades crues (`/admin/raw`).
 19. [x] **Mostrar dades degradades a la UI**: avís visible quan `quality.degraded` és cert i edat de les dades.
 20. [x] **Tests** (entre tots dos, mínim 10): autenticació (register, login, 401 indistingible, refresh, logout) i permisos d'usuaris (403/404).
-21. [ ] **CI** (`.github/workflows/ci.yml` ja hi és): fer que passi en verd.
+21. [x] **CI** (`.github/workflows/ci.yml` ja hi és): fer que passi en verd.
    - [x] S'executa a cada push i PR (abans només a mà) i passa en local amb les mateixes condicions (Mongo d'un node, sense Redis).
-   - [ ] Comprovar que surt en verd a la pestanya Actions de GitHub.
+   - [x] Comprovar que surt en verd a la pestanya Actions de GitHub.
 22. [x] **README** final: instal·lació, exemples de crides (curl), variables d'entorn.
 23. [ ] **Informe — les teves seccions**: autenticació i flux de tokens, documentació de l'API, estratègia de logs amb exemples, captures de les interfícies, **informe d'ús d'IA** (eines, models, prompts, codi generat, què ha funcionat i què no), guia de desplegament.
+   - [x] Autenticació i flux de tokens, documentació de l'API, logs, captures de les interfícies i guia de desplegament.
+   - [ ] Informe d'ús d'IA: falten els prompts reals, un exemple de codi generat i l'avaluació (secció *Use of AI*).
 24. [ ] **Diapositives** en PDF.
 25. [ ] Apuntar les **hores dedicades** per mòdul.
 

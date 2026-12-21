@@ -59,7 +59,7 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 - [x] Anàlisi amb sentit: correlacions, agregacions, tendències, filtres...
 - [x] Filtres, rangs de dates i paginació on tingui sentit; tots els paràmetres validats
 - [x] Dades que falten indicades explícitament a la resposta (quina font o període és incomplet)
-- [ ] JSON estructurat, codis d'estat coherents i **un sol format d'error** a tota l'API
+- [x] JSON estructurat, codis d'estat coherents i **un sol format d'error** a tota l'API [`errors.py`, `tests/test_errors.py`]
 - [x] Cada endpoint documentat a OpenAPI amb exemples de petició/resposta i com interpretar cada mètrica
 - [x] Serveixen tant el dashboard d'usuari com el d'admin
 
@@ -81,7 +81,7 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 - [ ] Anotar eines, models i prompts mentre es fa (cal a l'informe, amb exemples de codi generat i què ha funcionat i què no)
 
 ## Mòdul D — Desplegament
-- [ ] Arrenca des d'un clon net amb una sola comanda documentada (`make up`)
+- [x] Arrenca des d'un clon net amb una sola comanda documentada (`make up`)
 - [ ] (Opcional, es valora) desplegament al núvol
 
 ## Requisits no funcionals
@@ -93,24 +93,24 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 - [x] Si una font cau, es continuen servint les dades guardades i la resposta diu quina antiguitat tenen
 - [x] Un ETL que falla mai tomba l'API
 - [x] `GET /health`: estat de la BD i de cada font (últim èxit, últim error) [`health/`, `tests/test_health.py`]
-- [ ] Escenari de fallada preparat per a la demo (desconnectar la xarxa `egress`)
+- [x] Escenari de fallada preparat per a la demo (desconnectar la xarxa `egress`) [`make cut-internet`; provat el 2026-12-21]
 
 ### N2. Prova de càrrega [`loadtest/`]
-- [ ] Eina: Locust
-- [ ] Mínim 2 endpoints, un d'ells analític
-- [ ] Dos nivells de càrrega (10 i 50 usuaris), mínim 60 s cadascun
-- [ ] Per a cada execució: peticions/s, latència mediana i p95, taxa d'errors
-- [ ] Identificar el coll d'ampolla principal
-- [ ] Aplicar com a mínim una millora (índex, cache, precomputació) i comparar abans/després
-- [ ] Mai contra les APIs públiques, només contra la nostra plataforma
+- [x] Eina: Locust [`loadtest/locustfile.py`, `make loadtest`]
+- [x] Mínim 2 endpoints, un d'ells analític (`/analytics/similarity` i `/health`)
+- [x] Dos nivells de càrrega (10 i 50 usuaris), mínim 60 s cadascun
+- [x] Per a cada execució: peticions/s, latència mediana i p95, taxa d'errors
+- [x] Identificar el coll d'ampolla principal (Jaccard a Python a l'event loop)
+- [x] Aplicar com a mínim una millora (índex, cache, precomputació) i comparar abans/després (cache Redis) [`loadtest/README.md`]
+- [x] Mai contra les APIs públiques, només contra la nostra plataforma
 
 ### N3. Seguretat, observabilitat i tests
-- [ ] Cap secret al repo; configuració per variables d'entorn amb plantilla (`.env.example`)
-- [ ] Tota l'entrada validada
-- [ ] CORS restringit als orígens de la nostra UI
-- [ ] Logs estructurats en JSON
-- [ ] Cada petició té un identificador que apareix a totes les seves línies de log
-- [ ] Mai es loguegen contrasenyes ni tokens
+- [x] Cap secret al repo; configuració per variables d'entorn amb plantilla (`.env.example`)
+- [x] Tota l'entrada validada
+- [x] CORS restringit als orígens de la nostra UI
+- [x] Logs estructurats en JSON
+- [x] Cada petició té un identificador que apareix a totes les seves línies de log
+- [x] Mai es loguegen contrasenyes ni tokens [`logging.py`, `tests/test_infra.py`]
 - [x] Mínim 10 tests automàtics, que cobreixin:
   - [x] autenticació [`tests/test_auth.py`, `tests/test_users.py`]
   - [x] un ETL amb l'API externa mockejada [`tests/test_etl_*.py`]
@@ -119,7 +119,7 @@ Nota sobre 30: informe 10 · repositori 8 · presentació 12 · seguiment de 0 a
 ## Millores opcionals (no obligatòries, poden pujar la nota del criteri)
 - [ ] Circuit breaker per font externa
 - [ ] Rate limiting per usuari
-- [ ] CI que executa els tests (ja tenim `.github/workflows/ci.yml`)
+- [x] CI que executa els tests a cada push i PR [`.github/workflows/ci.yml`]
 - [ ] Actualitzacions en directe al dashboard (WebSockets / SSE)
 - [ ] Rotació del token de refresc
 
@@ -128,23 +128,23 @@ Mòduls opcionals E (gRPC) i F (quàntica): **descartats**.
 ## Lliurables
 
 ### Informe (PDF)
-- [ ] Resum amb les funcionalitats principals
-- [ ] Diagrama d'arquitectura + decisions de disseny **i alternatives descartades** (`docs/context/decisions.md`)
-- [ ] APIs integrades: per què, límits, pipeline d'ingesta
-- [ ] Model de dades, lògica d'agregació i fórmules
-- [ ] Documentació de l'API: llista d'endpoints, flux d'autenticació, exemples de petició/resposta
-- [ ] Estratègia de resiliència i resultat de l'escenari de fallada
-- [ ] Prova de càrrega: mètode, resultats i millora aplicada
-- [ ] Estratègia de logs amb exemples
-- [ ] Captures de les interfícies d'usuari i d'admin
+- [x] Resum amb les funcionalitats principals
+- [x] Diagrama d'arquitectura + decisions de disseny **i alternatives descartades** (`docs/context/decisions.md`)
+- [x] APIs integrades: per què, límits, pipeline d'ingesta
+- [x] Model de dades, lògica d'agregació i fórmules
+- [x] Documentació de l'API: llista d'endpoints, flux d'autenticació, exemples de petició/resposta
+- [x] Estratègia de resiliència i resultat de l'escenari de fallada
+- [x] Prova de càrrega: mètode, resultats i millora aplicada
+- [x] Estratègia de logs amb exemples
+- [x] Captures de les interfícies d'usuari i d'admin
 - [ ] Informe d'ús d'IA a la UI, amb prompts i exemples
-- [ ] Guia de desplegament
+- [x] Guia de desplegament
 - [ ] Hores dedicades per cada membre a cada mòdul
 
 ### Repositori (GitHub)
 - [x] README amb instal·lació, exemples de crides a l'API i plantilla de variables d'entorn [`README.md`]
 - [x] Tests automàtics inclosos [`backend/tests/`, `frontend/src/*.test.ts`]
-- [ ] L'historial de commits mostra la feina dels dos membres
+- [x] L'historial de commits mostra la feina dels dos membres
 
 ### Presentació (diapositives en PDF)
 - [ ] 10 min + 3 min de preguntes; parlen els dos

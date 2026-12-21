@@ -31,15 +31,17 @@ resiliència (N1) i proves de càrrega (N2). Les tasques estan **en ordre**: fes
    - Fets els 8 (4 creuats: `coverage`, `landlocked-seafood`, `neighbours`, `correlation`; `ingredients/top`, `similarity` i `catalog/categories` també creuen amb el filtre `region`). Tests a `tests/test_analytics.py`.
 16. [x] **Bloc `quality`** a cada resposta: frescor per font, `degraded`, i què falta (àrees no mapejades, països sense receptes).
 17. [x] **Documentació OpenAPI**: exemples de petició/resposta i com interpretar cada mètrica (al `description` de cada endpoint).
-18. [ ] Passar a Edu la llista d'endpoints i exemples de resposta perquè pugui fer els gràfics.
+18. [x] Passar a Edu la llista d'endpoints i exemples de resposta perquè pugui fer els gràfics.
 
 ## 🎯 Fins dilluns 21/12 — lliurament
 
-19. [ ] **Escenari de fallada**: `make cut-internet` durant una execució d'ETL; comprovar reintents, `/health` amb l'error i analítica servint dades guardades amb `degraded: true`. Fer captures i logs per a l'informe.
-20. [ ] **Load test "abans"**: Locust contra `/analytics/similarity` i un altre endpoint, a 10 i 50 usuaris, 60 s cadascun. Desar CSV a `loadtest/results/`.
-21. [ ] **Millora**: precomputar la matriu de similitud en acabar l'ETL de TheMealDB (col·lecció o Redis) i/o afegir índexs. Repetir el test ("després").
+19. [x] **Escenari de fallada**: `make cut-internet` durant una execució d'ETL; comprovar reintents, `/health` amb l'error i analítica servint dades guardades amb `degraded: true`. Fer captures i logs per a l'informe.
+   - Fet el 2026-12-21: logs, `/health` i captures (`no_internet.png`, `degraded.png`) a la secció de resiliència de l'informe.
+20. [x] **Load test "abans"**: Locust contra `/analytics/similarity` i un altre endpoint, a 10 i 50 usuaris, 60 s cadascun. Desar CSV a `loadtest/results/`.
+21. [x] **Millora**: precomputar la matriu de similitud en acabar l'ETL de TheMealDB (col·lecció o Redis) i/o afegir índexs. Repetir el test ("després").
+   - Feta amb una cache Redis de `/analytics/similarity` en lloc de precomputar la matriu (decisions del 2026-12-19). A 50 usuaris, mediana 280 → 31 ms i p95 740 → 91 ms (`loadtest/README.md`).
 22. [x] **Tests del teu àmbit**: ETL amb l'API mockejada (respx), idempotència, reintents, dos endpoints analítics.
-23. [ ] **Informe — les teves seccions**: APIs i límits, pipeline d'ingesta, model de dades, fórmules (Jaccard, Spearman, per càpita), resiliència (inclòs el replica set de MongoDB), load test (taula RPS, mediana, p95, errors).
+23. [x] **Informe — les teves seccions**: APIs i límits, pipeline d'ingesta, model de dades, fórmules (Jaccard, Spearman, per càpita), resiliència (inclòs el replica set de MongoDB), load test (taula RPS, mediana, p95, errors).
 24. [ ] Apuntar les **hores dedicades** per mòdul (es demanen a l'informe).
 
 ## 🎤 22–23/12 — presentació

@@ -38,10 +38,10 @@ el que és comparable és l'abans i el després, mesurats a la mateixa màquina 
 | abans, 10 usuaris | `/health` | 2,4 | 17 | 87 | 0 % |
 | abans, 50 usuaris | `/analytics/similarity` | 28,3 | 280 | 740 | 0 % |
 | abans, 50 usuaris | `/health` | 9,8 | 180 | 500 | 0,17 % (1 × 503) |
-| després, 10 usuaris | `/analytics/similarity` | <!-- --> | <!-- --> | <!-- --> | <!-- --> |
-| després, 10 usuaris | `/health` | <!-- --> | <!-- --> | <!-- --> | <!-- --> |
-| després, 50 usuaris | `/analytics/similarity` | <!-- --> | 31 | 91 | 0 % |
-| després, 50 usuaris | `/health` | <!-- --> | 24 | 80 | 0 % |
+| després, 10 usuaris | `/analytics/similarity` | 7,1 | 21 | 33 | 0 % |
+| després, 10 usuaris | `/health` | 2,6 | 17 | 30 | 0 % |
+| després, 50 usuaris | `/analytics/similarity` | 35,4 | 31 | 91 | 0 % |
+| després, 50 usuaris | `/health` | 12,1 | 24 | 80 | 0 % |
 
 La millora aplicada (cache Redis de `/analytics/similarity`) i el diagnòstic del coll d'ampolla
 estan a `docs/context/decisions.md` (files del 2026-12-19).

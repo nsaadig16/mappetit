@@ -15,6 +15,12 @@ test:
 lint:
 	docker compose run --rm backend ruff check src tests
 
+report:
+	$(MAKE) -C docs/report preview
+
+report-pdf:
+	$(MAKE) -C docs/report render
+
 mongo-shell:
 	docker compose exec mongo1 mongosh "mongodb://mongo1:27017,mongo2:27017,mongo3:27017/mappetit?replicaSet=rs0"
 

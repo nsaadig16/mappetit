@@ -1,0 +1,22 @@
+sequenceDiagram
+    autonumber
+    participant B as Browser (React)
+    participant A as API (FastAPI)
+    participant D as MongoDB
+    B->>A: POST /auth/login {username, password}
+    A->>D: find user (or verify against a dummy hash)
+    A->>D: insert refresh_tokens {_id: jti, expires_at}
+    A-->>B: 200 {access_token (15 min), refresh_token (7 days), expires_in, role}
+    B->>A: GET /analytics/... Authorization: Bearer access
+    A->>D: get_current_user: user exists and not deleted
+    A-->>B: 200 {data, meta, quality}
+    Note over B,A: 15 minutes later
+    B->>A: GET /analytics/... (expired access token)
+    A-->>B: 401 TOKEN_EXPIRED
+    B->>A: POST /auth/refresh {refresh_token}
+    A->>D: jti exists and not revoked, read current role
+    A-->>B: 200 {access_token}
+    B->>A: retry the original request
+    B->>A: POST /auth/logout {refresh_token}
+    A->>D: set revoked_at on the jti
+    A-->>B: 204

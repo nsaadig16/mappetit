@@ -55,3 +55,6 @@ contributes:
           
           \let\oldtableofcontents\tableofcontents
           \renewcommand{\tableofcontents}{\oldtableofcontents\IfFileExists{\jobname.lof}{}{\clearpage}}
+          
+          \usepackage{fvextra}
+          \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,commandchars=\\\{\}}
