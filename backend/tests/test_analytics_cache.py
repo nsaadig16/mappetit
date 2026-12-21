@@ -1,4 +1,4 @@
-"""Cache Redis de /analytics/similarity (millora N2): encerts, invalidació per generació i Redis caigut."""
+"""Redis cache of /analytics/similarity (N2 improvement): hits, invalidation by generation and Redis down."""
 import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 
@@ -10,7 +10,7 @@ VALUE = {"data": {"areas": []}, "filters": {"min_recipes": 3}, "missing": []}
 
 
 class FakeRedis:
-    """Redis en memòria amb només les ordres que fa servir `cache.py`."""
+    """In-memory Redis with only the commands that `cache.py` uses."""
 
     def __init__(self) -> None:
         self.store: dict[str, str] = {}
@@ -31,7 +31,7 @@ class FakeRedis:
 
 
 class BrokenRedis(FakeRedis):
-    """Redis que no respon: totes les ordres fallen."""
+    """Redis that does not respond: every command fails."""
 
     async def get(self, key: str) -> str | None:
         self.calls += 1
@@ -48,7 +48,7 @@ class BrokenRedis(FakeRedis):
 
 @pytest.fixture
 def fake(monkeypatch: pytest.MonkeyPatch) -> FakeRedis:
-    """Activa la cache (els altres tests la tenen desactivada) amb un Redis en memòria."""
+    """Enables the cache (the other tests have it disabled) with an in-memory Redis."""
     redis = FakeRedis()
     monkeypatch.setattr(settings, "analytics_cache_ttl_seconds", 60)
     monkeypatch.setattr(cache, "_redis", redis)
@@ -74,8 +74,8 @@ async def test_invalidate_hides_previous_results(fake: FakeRedis) -> None:
 
 
 async def test_result_computed_before_invalidation_is_never_served(fake: FakeRedis) -> None:
-    gen, _ = await cache.get_similarity(PARAMS)  # Comença el càlcul...
-    await cache.invalidate()  # ...i mentrestant acaba un ETL
+    gen, _ = await cache.get_similarity(PARAMS)  # The computation starts...
+    await cache.invalidate()  # ...and meanwhile an ETL finishes
     await cache.set_similarity(gen, PARAMS, VALUE)
 
     assert (await cache.get_similarity(PARAMS))[1] is None
@@ -89,11 +89,11 @@ async def test_redis_down_falls_back_and_cools_down(monkeypatch: pytest.MonkeyPa
 
     assert await cache.get_similarity(PARAMS) == (None, None)
     calls = broken.calls
-    # Durant la pausa no s'hi torna a provar (ni llegir ni desar) i no es llança cap error
+    # During the pause it is not retried (neither read nor stored) and no error is raised
     assert await cache.get_similarity(PARAMS) == (None, None)
     await cache.set_similarity("0", PARAMS, VALUE)
     assert broken.calls == calls
-    # La invalidació sí que s'intenta igualment
+    # The invalidation is still attempted
     await cache.invalidate()
     assert broken.calls == calls + 1
 

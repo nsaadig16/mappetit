@@ -1,4 +1,4 @@
-"""Documentació OpenAPI dels endpoints /analytics/*: descripció, com interpretar cada mètrica i exemples."""
+"""OpenAPI documentation of the /analytics/* endpoints: description, how to read each metric and examples."""
 from typing import Any
 
 QUALITY_NOTE = (
@@ -9,7 +9,7 @@ QUALITY_NOTE = (
     "before the first ingestion, countries excluded from a metric)."
 )
 
-# Avís comú: les receptes s'atribueixen als països a través del mapeig àrea -> país
+# Common notice: recipes are attributed to countries through the area -> country mapping
 MAPPING_NOTE = (
     " Recipes are attributed to countries through their TheMealDB area (`strArea`, e.g. `Italian`) mapped to "
     "REST Countries by demonym plus a table of manual exceptions; an area with a shared demonym (`Dominican`, "
@@ -18,7 +18,7 @@ MAPPING_NOTE = (
 
 
 def _quality(degraded: bool = False, missing: list[str] | None = None, sources: tuple[str, ...] = ("mealdb", "countries")) -> dict[str, Any]:
-    """Bloc `quality` d'exemple."""
+    """Example `quality` block."""
     freshness = {
         "mealdb": {"last_success": "2026-12-16T12:00:31Z", "age_hours": 3.5, "last_error": None},
         "countries": {"last_success": "2026-12-16T03:00:04Z", "age_hours": 12.5, "last_error": None},
@@ -27,7 +27,7 @@ def _quality(degraded: bool = False, missing: list[str] | None = None, sources: 
 
 
 def _example(summary: str, value: dict[str, Any]) -> dict[int | str, dict[str, Any]]:
-    """Resposta 200 d'exemple més les d'error comunes."""
+    """Example 200 response plus the common error ones."""
     return {
         200: {"content": {"application/json": {"examples": {"default": {"summary": summary, "value": value}}}}},
         **ERRORS,
@@ -35,7 +35,7 @@ def _example(summary: str, value: dict[str, Any]) -> dict[int | str, dict[str, A
 
 
 def _error(status: int, code: str, message: str, details: Any = None) -> dict[str, Any]:
-    """Resposta d'error d'exemple amb el format únic de l'API."""
+    """Example error response with the API's single format."""
     body = {"error": {"code": code, "message": message, "details": details, "request_id": "3f1c2a9e-1b7d-4c55-9a8e-2b0e6f4d8a10"}}
     return {"description": message, "content": {"application/json": {"example": body}}}
 

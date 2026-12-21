@@ -25,7 +25,7 @@ from app.database import get_db
 from app.envelope import Envelope
 from app.pagination import PageParams
 
-# Qualsevol usuari autenticat (usuari o admin): serveixen els dos dashboards
+# Any authenticated user (user or admin): they serve both dashboards
 router = APIRouter(prefix="/analytics", tags=["analytics"], dependencies=[Depends(get_current_user)])
 
 REGION = Query(None, min_length=1, max_length=50, description="REST Countries region (e.g. Europe)")
@@ -42,7 +42,7 @@ async def coverage(
     params: PageParams = Depends(),
     db: AsyncDatabase = Depends(get_db),
 ) -> Envelope[CoverageData]:
-    """Receptes per país o regió i per milió d'habitants."""
+    """Recipes per country or region and per million inhabitants."""
     return await service.coverage(db, group_by, region, min_recipes, sort, params)
 
 
@@ -55,7 +55,7 @@ async def top_ingredients(
     params: PageParams = Depends(),
     db: AsyncDatabase = Depends(get_db),
 ) -> Envelope[TopIngredientsData]:
-    """Ingredients més freqüents amb filtres per àrea, categoria, regió i país."""
+    """Most frequent ingredients with filters by area, category, region and country."""
     return await service.top_ingredients(db, area, category, region, country, params)
 
 
@@ -65,7 +65,7 @@ async def categories(
     region: str | None = REGION,
     db: AsyncDatabase = Depends(get_db),
 ) -> Envelope[CategoriesData]:
-    """Distribució de receptes per categoria."""
+    """Distribution of recipes per category."""
     return await service.categories(db, area, region)
 
 
@@ -76,7 +76,7 @@ async def growth(
     granularity: Granularity = Query("week", description="Length of each period"),
     db: AsyncDatabase = Depends(get_db),
 ) -> Envelope[GrowthData]:
-    """Receptes noves per període i total acumulat."""
+    """New recipes per period and cumulative total."""
     return await service.growth(db, date_from, date_to, granularity)
 
 
@@ -90,7 +90,7 @@ async def similarity(
     top: int = Query(10, ge=1, le=100, description="Number of most similar pairs returned"),
     db: AsyncDatabase = Depends(get_db),
 ) -> Envelope[SimilarityData]:
-    """Matriu de similitud de Jaccard entre cuines."""
+    """Jaccard similarity matrix between cuisines."""
     return await service.similarity(db, areas, region, min_recipes, top)
 
 
@@ -101,7 +101,7 @@ async def neighbours(
     params: PageParams = Depends(),
     db: AsyncDatabase = Depends(get_db),
 ) -> Envelope[NeighboursData]:
-    """Similitud d'ingredients entre països veïns i no veïns."""
+    """Ingredient similarity between neighbouring and non-neighbouring countries."""
     return await service.neighbours(db, region, min_recipes, params)
 
 
@@ -113,7 +113,7 @@ async def correlation(
     include_zero: bool = Query(False, description="Also include countries without recipes (y = 0)"),
     db: AsyncDatabase = Depends(get_db),
 ) -> Envelope[CorrelationData]:
-    """Correlació de Spearman entre una variable del país i les seves receptes."""
+    """Spearman correlation between a country variable and its recipes."""
     return await service.correlation(db, x, y, region, include_zero)
 
 
@@ -123,5 +123,5 @@ async def landlocked_seafood(
     params: PageParams = Depends(),
     db: AsyncDatabase = Depends(get_db),
 ) -> Envelope[LandlockedSeafoodData]:
-    """Proporció de receptes de peix o marisc en països sense litoral i amb costa."""
+    """Share of fish or seafood recipes in landlocked and coastal countries."""
     return await service.landlocked_seafood(db, region, params)

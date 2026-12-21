@@ -1,4 +1,4 @@
-"""Connexió a MongoDB (replica set): client async, accés a la BD i creació d'índexs."""
+"""MongoDB connection (replica set): async client, DB access and index creation."""
 import asyncio
 
 from pymongo import AsyncMongoClient, IndexModel
@@ -12,8 +12,8 @@ client: AsyncMongoClient = AsyncMongoClient(
     tz_aware=True,
     maxPoolSize=20,
     serverSelectionTimeoutMS=5_000,
-    # Escriptures confirmades per la majoria del replica set i lectures que no poden ser
-    # desfetes per una elecció de primari
+    # Writes acknowledged by the majority of the replica set and reads that cannot be
+    # rolled back by a primary election
     w="majority",
     readConcernLevel="majority",
     retryWrites=True,
@@ -23,12 +23,12 @@ db: AsyncDatabase = client[settings.mongodb_db]
 
 
 def get_db() -> AsyncDatabase:
-    """Dependència de FastAPI: retorna la BD (el client ja gestiona el pool de connexions)."""
+    """FastAPI dependency: returns the DB (the client already manages the connection pool)."""
     return db
 
 
 def _collect_indexes() -> dict[str, list[IndexModel]]:
-    """Recull els índexs declarats a tots els mòduls de models (variable `INDEXES`)."""
+    """Collects the indexes declared in all the model modules (`INDEXES` variable)."""
     from app.admin import models as admin_models
     from app.auth import models as auth_models
     from app.ingestion import models as ingestion_models
@@ -42,13 +42,13 @@ def _collect_indexes() -> dict[str, list[IndexModel]]:
 
 
 async def init_db() -> None:
-    """Crea els índexs de totes les col·leccions (idempotent; substitueix les migracions)."""
+    """Creates the indexes of all the collections (idempotent; replaces the migrations)."""
     for collection, models in _collect_indexes().items():
         await db[collection].create_indexes(models)
 
 
 async def check_database(timeout: float = 2.0) -> bool:
-    """Retorna True si el replica set respon dins del temps límit (per a GET /health)."""
+    """Returns True if the replica set responds within the time limit (for GET /health)."""
     try:
         async with asyncio.timeout(timeout):
             await client.admin.command("ping")
@@ -58,5 +58,5 @@ async def check_database(timeout: float = 2.0) -> bool:
 
 
 async def close_db() -> None:
-    """Tanca el client en aturar l'aplicació."""
+    """Closes the client when the application stops."""
     await client.close()

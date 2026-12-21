@@ -1,4 +1,4 @@
-"""Mapeig strArea (TheMealDB) -> cca3 (REST Countries): taula manual, gentilici i nom del país."""
+"""strArea (TheMealDB) -> cca3 (REST Countries) mapping: manual table, demonym and country name."""
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -12,19 +12,19 @@ from app.ingestion.models import AREA_COUNTRY_MAP, COUNTRIES, MEALS, MappingMeth
 
 logger = structlog.get_logger(__name__)
 
-# Àrees de TheMealDB que no coincideixen amb el gentilici de REST Countries, o que són ambigües.
-# Una àrea amb una tupla buida es deixa sense país expressament (no és una cuina nacional).
-# Clau en minúscules; el valor són codis ISO alpha-3.
+# TheMealDB areas that do not match the REST Countries demonym, or that are ambiguous.
+# An area with an empty tuple is deliberately left without a country (it is not a national cuisine).
+# Lowercase key; the value is ISO alpha-3 codes.
 MANUAL_AREA_MAP: dict[str, tuple[str, ...]] = {
-    # Noms antics o amb errors tipogràfics a TheMealDB
+    # Old names or typos in TheMealDB
     "argentinian": ("ARG",),
     "slovakian": ("SVK",),
     "venezulan": ("VEN",),
-    # Gentilicis compartits per més d'un país: la recepta compta per a tots
+    # Demonyms shared by more than one country: the recipe counts for all of them
     "dominican": ("DMA", "DOM"),
     "congolese": ("COD", "COG"),
     "channel islander": ("GGY", "JEY"),
-    # Gentilicis poc habituals que la v5 de REST Countries podria escriure diferent
+    # Unusual demonyms that REST Countries v5 might spell differently
     "american": ("USA",),
     "british": ("GBR",),
     "dutch": ("NLD",),
@@ -43,28 +43,28 @@ MANUAL_AREA_MAP: dict[str, tuple[str, ...]] = {
     "surinamer": ("SUR",),
     "djibouti": ("DJI",),
     "gibraltar": ("GIB",),
-    # No és cap país
+    # Not a country
     "unknown": (),
 }
 
 
 @dataclass
 class AreaMapping:
-    """Resultat del mapeig: països de cada àrea (i com s'ha trobat) i àrees que no s'han pogut mapar."""
+    """Result of the mapping: countries of each area (and how it was found) and areas that could not be mapped."""
 
     mapped: dict[str, list[tuple[str, MappingMethod]]] = field(default_factory=dict)
     unmapped: list[str] = field(default_factory=list)
 
 
 def map_areas(areas: Iterable[str], countries: Mapping[str, Mapping[str, Any]]) -> AreaMapping:
-    """Assigna països a cada àrea, sense distingir majúscules, en aquest ordre:
+    """Assigns countries to each area, case-insensitively, in this order:
 
-    1. la taula manual (`MANUAL_AREA_MAP`);
-    2. el gentilici del país (`Italian` -> ITA); un gentilici compartit dona tots els països que el tenen;
-    3. el nom del país, comú o oficial (`France` -> FRA): TheMealDB també fa servir noms de país com a àrea.
+    1. the manual table (`MANUAL_AREA_MAP`);
+    2. the country's demonym (`Italian` -> ITA); a shared demonym gives all the countries that have it;
+    3. the country's name, common or official (`France` -> FRA): TheMealDB also uses country names as areas.
 
-    `countries` és `{cca3: {"demonym", "name_common", "name_official"}}`. Els codis manuals que no són a
-    `countries` s'ignoren (encara no hi ha dades o el país ha canviat).
+    `countries` is `{cca3: {"demonym", "name_common", "name_official"}}`. Manual codes that are not in
+    `countries` are ignored (there is no data yet or the country has changed).
     """
     by_demonym: dict[str, list[str]] = {}
     by_name: dict[str, list[str]] = {}
@@ -94,11 +94,11 @@ def map_areas(areas: Iterable[str], countries: Mapping[str, Mapping[str, Any]]) 
 
 
 async def rebuild_area_map(db: AsyncDatabase, now: datetime) -> AreaMapping:
-    """Recalcula `area_country_map` a partir de les àrees de `meals` i dels gentilicis i noms de `countries` (idempotent).
+    """Recomputes `area_country_map` from the areas of `meals` and the demonyms and names of `countries` (idempotent).
 
-    Es crida en arrencar l'API i en acabar l'ETL de qualsevol de les dues fonts: el mapeig depèn de totes dues.
-    Primer s'escriuen les parelles vàlides i després s'esborren les que ja no ho són, de manera que
-    una consulta concurrent mai veu la col·lecció buida.
+    It is called when the API starts and when the ETL of either source finishes: the mapping depends on both.
+    The valid pairs are written first and the ones no longer valid are deleted afterwards, so that
+    a concurrent query never sees the collection empty.
     """
     areas = [a for a in await db[MEALS].distinct("area") if isinstance(a, str) and a.strip()]
     names = {"demonym": 1, "name_common": 1, "name_official": 1}

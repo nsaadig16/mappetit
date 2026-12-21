@@ -1,4 +1,4 @@
-"""Dos endpoints analítics + funcions pures (Jaccard, Spearman, sèries) i el mapeig àrea -> país."""
+"""Two analytics endpoints + pure functions (Jaccard, Spearman, series) and the area -> country mapping."""
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -8,20 +8,20 @@ from app.database import db
 from app.ingestion.mapping import map_areas, rebuild_area_map
 from app.ingestion.models import COUNTRIES, ETL_RUNS, MEALS
 
-# --- Funcions pures (sense BD) ----------------------------------------------------------------
+# --- Pure functions (no DB) -------------------------------------------------------------------
 
 
 def test_jaccard() -> None:
-    """|A ∩ B| / |A ∪ B|; dos conjunts buits valen 0."""
+    """|A ∩ B| / |A ∪ B|; two empty sets are 0."""
     assert stats.jaccard({"a", "b", "c"}, {"b", "c", "d"}) == 0.5
     assert stats.jaccard({"a"}, {"a"}) == 1.0
     assert stats.jaccard(set(), set()) == 0.0
 
 
 def test_spearman_with_ties_and_edge_cases() -> None:
-    """Rangs mitjans en els empats; relació monòtona perfecta = 1; menys de 3 punts o constant = None."""
+    """Mean ranks for ties; perfect monotonic relation = 1; fewer than 3 points or constant = None."""
     assert stats.average_ranks([10, 20, 20, 30]) == [1.0, 2.5, 2.5, 4.0]
-    perfect = stats.spearman([1, 2, 3, 4, 5], [1, 4, 9, 16, 25])  # No lineal però monòtona
+    perfect = stats.spearman([1, 2, 3, 4, 5], [1, 4, 9, 16, 25])  # Not linear but monotonic
     assert perfect.rho == 1.0 and perfect.p_value == 0.0
     inverse = stats.spearman([1, 2, 3, 4], [8, 6, 4, 2])
     assert inverse.rho == -1.0
@@ -34,17 +34,17 @@ def test_spearman_with_ties_and_edge_cases() -> None:
 
 
 def test_seafood_regex_ignores_sauces() -> None:
-    """Peix i marisc per paraula sencera; les salses (fish sauce, oyster sauce) no compten."""
+    """Fish and seafood by whole word; the sauces (fish sauce, oyster sauce) do not count."""
     assert stats.is_seafood_ingredient("salmon")
     assert stats.is_seafood_ingredient("king prawns")
     assert stats.is_seafood_ingredient("white fish fillets")
     assert not stats.is_seafood_ingredient("fish sauce")
     assert not stats.is_seafood_ingredient("oyster sauce")
-    assert not stats.is_seafood_ingredient("codlings")  # Paraula sencera, no prefix
+    assert not stats.is_seafood_ingredient("codlings")  # Whole word, not prefix
 
 
 def test_align_series_fills_gaps_and_marks_unknown_periods() -> None:
-    """Els períodes sense receptes valen 0; els anteriors a la primera ingesta, None."""
+    """Periods without recipes are 0; those before the first ingestion, None."""
     starts = stats.periods(date(2026, 11, 30), date(2026, 12, 20), "week")
     assert starts == [date(2026, 11, 30), date(2026, 12, 7), date(2026, 12, 14)]
     series = stats.align_series(starts, {date(2026, 12, 7): 5}, baseline=0, first_data=date(2026, 12, 9), unit="week")
@@ -55,7 +55,7 @@ def test_align_series_fills_gaps_and_marks_unknown_periods() -> None:
 
 
 def test_map_areas_by_demonym_name_manual_and_shared() -> None:
-    """Taula manual, gentilici, nom del país, gentilicis compartits i àrees sense país."""
+    """Manual table, demonym, country name, shared demonyms and areas without a country."""
 
     def country(name: str, demonym: str) -> dict[str, str]:
         return {"name_common": name, "name_official": f"Republic of {name}", "demonym": demonym}
@@ -79,10 +79,10 @@ def test_map_areas_by_demonym_name_manual_and_shared() -> None:
     assert mapping.unmapped == ["Martian", "Unknown"]
 
 
-# --- Endpoints (contra el replica set) ----------------------------------------------------------
+# --- Endpoints (against the replica set) ------------------------------------------------------
 
 COUNTRY_DOCS = [
-    # cca3, nom, regió, població, superfície, sense litoral, fronteres, gentilici
+    # cca3, name, region, population, area, landlocked, borders, demonym
     ("ITA", "Italy", "Europe", 59_000_000, 301_000.0, False, ["FRA", "AUT", "CHE"], "Italian"),
     ("FRA", "France", "Europe", 68_000_000, 551_000.0, False, ["ITA", "ESP", "CHE"], "French"),
     ("ESP", "Spain", "Europe", 48_000_000, 506_000.0, False, ["FRA"], "Spanish"),
@@ -92,7 +92,7 @@ COUNTRY_DOCS = [
     ("THA", "Thailand", "Asia", 70_000_000, 513_000.0, False, [], "Thai"),
 ]
 
-# área, categoria, ingredients
+# area, category, ingredients
 MEAL_DOCS = [
     ("Italian", "Pasta", ["pasta", "tomato", "olive oil", "garlic"]),
     ("Italian", "Seafood", ["pasta", "prawns", "garlic"]),
@@ -103,14 +103,14 @@ MEAL_DOCS = [
     ("Swiss", "Vegetarian", ["cheese", "potatoes", "white wine"]),
     ("Japanese", "Seafood", ["salmon", "rice", "soy sauce"]),
     ("Japanese", "Chicken", ["chicken", "soy sauce", "rice"]),
-    ("Thai", "Chicken", ["chicken", "fish sauce", "garlic"]),  # fish sauce no és peix
+    ("Thai", "Chicken", ["chicken", "fish sauce", "garlic"]),  # fish sauce is not fish
     ("Unknown", "Miscellaneous", ["salt"]),
 ]
 
 
 @pytest.fixture
 def user_headers(client) -> dict[str, str]:
-    """Capçalera d'un usuari normal registrat per l'API."""
+    """Header of a normal user registered through the API."""
     client.post("/auth/register", json={"username": "analyst", "password": "analyst-pass-123"})
     token = client.post("/auth/login", json={"username": "analyst", "password": "analyst-pass-123"}).json()
     return {"Authorization": f"Bearer {token['access_token']}"}
@@ -118,7 +118,7 @@ def user_headers(client) -> dict[str, str]:
 
 @pytest.fixture
 def seeded(client) -> None:
-    """Països, receptes, mapeig d'àrees i una execució correcta de cada ETL."""
+    """Countries, recipes, area mapping and one successful run of each ETL."""
     now = datetime.now(UTC)
     countries = [
         {"_id": c, "name_common": n, "name_official": n, "region": r, "population": p, "area": a,
@@ -143,21 +143,21 @@ def seeded(client) -> None:
 
 
 def test_analytics_require_authentication(client) -> None:
-    """Sense token, 401 amb el format d'error únic."""
+    """Without a token, 401 with the single error format."""
     response = client.get("/analytics/coverage")
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "INVALID_CREDENTIALS"
 
 
 def test_coverage_by_country_and_region(client, user_headers, seeded) -> None:
-    """Receptes per país (amb el mapeig) i per regió; l'àrea Unknown surt a `quality.missing`."""
+    """Recipes per country (with the mapping) and per region; the Unknown area appears in `quality.missing`."""
     response = client.get("/analytics/coverage", params={"min_recipes": 1}, headers=user_headers)
     assert response.status_code == 200
     body = response.json()
     rows = {r["cca3"]: r for r in body["data"]["items"]}
     assert rows["ITA"]["recipes"] == 3 and rows["ITA"]["areas"] == ["Italian"]
-    assert rows["ITA"]["recipes_per_million"] == pytest.approx(3 / 59, abs=1e-4)  # L'API arrodoneix a 4 decimals
-    assert "AUT" not in rows  # 0 receptes < min_recipes
+    assert rows["ITA"]["recipes_per_million"] == pytest.approx(3 / 59, abs=1e-4)  # The API rounds to 4 decimals
+    assert "AUT" not in rows  # 0 recipes < min_recipes
     assert body["data"]["summary"]["total_recipes"] == 11
     assert body["data"]["summary"]["mapped_recipes"] == 10
     assert body["quality"]["degraded"] is False
@@ -170,7 +170,7 @@ def test_coverage_by_country_and_region(client, user_headers, seeded) -> None:
 
 
 def test_landlocked_seafood_compares_groups(client, user_headers, seeded) -> None:
-    """Seafood = categoria Seafood o ingredient de peix; la fish sauce tailandesa no compta."""
+    """Seafood = Seafood category or a fish ingredient; Thai fish sauce does not count."""
     body = client.get("/analytics/landlocked-seafood", headers=user_headers).json()
     summary = body["data"]["summary"]
     assert summary["landlocked"]["recipes"] == 1 and summary["landlocked"]["seafood_recipes"] == 0
@@ -181,7 +181,7 @@ def test_landlocked_seafood_compares_groups(client, user_headers, seeded) -> Non
 
 
 def test_similarity_and_neighbours(client, user_headers, seeded) -> None:
-    """Matriu simètrica amb diagonal 1; les parelles veïnes es separen de les no veïnes."""
+    """Symmetric matrix with diagonal 1; neighbouring pairs are separated from non-neighbouring ones."""
     body = client.get(
         "/analytics/similarity", params={"areas": "Italian,French,Spanish", "min_recipes": 1}, headers=user_headers
     ).json()
@@ -194,14 +194,14 @@ def test_similarity_and_neighbours(client, user_headers, seeded) -> None:
         "/analytics/neighbours", params={"region": "europe", "min_recipes": 1}, headers=user_headers
     ).json()
     summary = body["data"]["summary"]
-    assert body["meta"]["filters"]["region"] == "Europe"  # Es retorna el valor canònic
-    assert summary["countries"] == 4  # Àustria no té receptes
+    assert body["meta"]["filters"]["region"] == "Europe"  # The canonical value is returned
+    assert summary["countries"] == 4  # Austria has no recipes
     assert summary["neighbours"]["pairs"] + summary["non_neighbours"]["pairs"] == 6
     assert {(p["a"]["cca3"], p["b"]["cca3"]) for p in body["data"]["items"]} >= {("FRA", "ITA"), ("ESP", "FRA")}
 
 
 def test_correlation_and_growth(client, user_headers, seeded) -> None:
-    """Spearman amb els punts per al gràfic; la sèrie de creixement té tots els períodes."""
+    """Spearman with the points for the chart; the growth series has all the periods."""
     body = client.get("/analytics/correlation", params={"x": "population", "y": "recipes"}, headers=user_headers).json()
     assert body["data"]["n"] == 6
     assert len(body["data"]["points"]) == 6
@@ -216,13 +216,13 @@ def test_correlation_and_growth(client, user_headers, seeded) -> None:
     ).json()
     items = body["data"]["items"]
     assert len(items) == 7
-    assert items[0]["new_recipes"] is None  # Abans de la primera ingesta
+    assert items[0]["new_recipes"] is None  # Before the first ingestion
     assert items[3]["new_recipes"] == 11 and items[-1]["cumulative"] == 11
     assert any("no data before" in m for m in body["quality"]["missing"])
 
 
 def test_top_ingredients_filters_and_pagination(client, user_headers, seeded) -> None:
-    """Filtre creuat per regió, paginació i rànquing estable."""
+    """Cross filter by region, pagination and stable ranking."""
     body = client.get(
         "/analytics/ingredients/top", params={"region": "Europe", "limit": 2}, headers=user_headers
     ).json()
@@ -243,7 +243,7 @@ def test_top_ingredients_filters_and_pagination(client, user_headers, seeded) ->
     ],
 )
 def test_invalid_parameters_are_400(client, user_headers, seeded, path, params, field) -> None:
-    """Qualsevol paràmetre invàlid dona 400 VALIDATION_ERROR i diu quin camp falla."""
+    """Any invalid parameter gives 400 VALIDATION_ERROR and says which field fails."""
     response = client.get(path, params=params, headers=user_headers)
     assert response.status_code == 400
     error = response.json()["error"]
@@ -252,7 +252,7 @@ def test_invalid_parameters_are_400(client, user_headers, seeded, path, params, 
 
 
 def test_empty_database_is_degraded_not_an_error(client, user_headers) -> None:
-    """Sense dades: 200, llistes buides, `degraded` i el motiu a `missing`."""
+    """Without data: 200, empty lists, `degraded` and the reason in `missing`."""
     body = client.get("/analytics/coverage", headers=user_headers).json()
     assert body["data"]["items"] == []
     assert body["quality"]["degraded"] is True

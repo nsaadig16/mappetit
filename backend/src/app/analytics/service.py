@@ -1,6 +1,6 @@
-"""Construcció de les respostes /analytics/*: valida els filtres, combina consultes i càlculs i afegeix `quality`.
+"""Building of the /analytics/* responses: validates the filters, combines queries and computations and adds `quality`.
 
-Els càlculs purs (Jaccard, Spearman, tests, sèries) són a `stats.py`; les consultes, a `queries.py`.
+The pure computations (Jaccard, Spearman, tests, series) are in `stats.py`; the queries, in `queries.py`.
 """
 import math
 from collections import defaultdict
@@ -52,22 +52,22 @@ from app.pagination import PageMeta, PageParams
 
 MEALDB_ONLY: tuple[EtlSource, ...] = ("mealdb",)
 BOTH_SOURCES: tuple[EtlSource, ...] = ("mealdb", "countries")
-MAX_AREAS = 30  # Mida màxima de la matriu de similitud (30 × 30)
-MAX_PERIODS = 366  # Punts màxims d'una sèrie temporal
-# Àrees de TheMealDB que no són una cuina (p. ex. "Unknown"): fora de la similitud
+MAX_AREAS = 30  # Maximum size of the similarity matrix (30 × 30)
+MAX_PERIODS = 366  # Maximum points of a time series
+# TheMealDB areas that are not a cuisine (e.g. "Unknown"): left out of the similarity
 NON_CUISINE_AREAS = {area for area, codes in MANUAL_AREA_MAP.items() if not codes}
 
 
-# --- Validació i utilitats comunes ------------------------------------------------------------
+# --- Validation and common utilities ----------------------------------------------------------
 
 
 def invalid(field_name: str, issue: str) -> AppError:
-    """Error 400 amb el format únic de validació (`details: [{field, issue}]`)."""
+    """400 error with the single validation format (`details: [{field, issue}]`)."""
     return AppError(400, ErrorCode.VALIDATION_ERROR, "Invalid request", details=[{"field": field_name, "issue": issue}])
 
 
 def canonical(value: str, options: Iterable[str], field_name: str) -> str:
-    """Retorna el valor tal com està desat (sense distingir majúscules); 400 si no existeix."""
+    """Returns the value as stored (case-insensitive); 400 if it does not exist."""
     lookup = {option.casefold(): option for option in options}
     found = lookup.get(value.strip().casefold())
     if found is None:
@@ -76,7 +76,7 @@ def canonical(value: str, options: Iterable[str], field_name: str) -> str:
 
 
 def parse_list(raw: str, field_name: str, minimum: int, maximum: int) -> list[str]:
-    """Llista separada per comes, sense buits ni repetits; 400 si en té menys de `minimum` o més de `maximum`."""
+    """Comma-separated list, without empty or repeated items; 400 if it has fewer than `minimum` or more than `maximum`."""
     items = list(dict.fromkeys(part.strip() for part in raw.split(",") if part.strip()))
     if not minimum <= len(items) <= maximum:
         raise invalid(field_name, f"expected between {minimum} and {maximum} comma-separated values")
@@ -84,7 +84,7 @@ def parse_list(raw: str, field_name: str, minimum: int, maximum: int) -> list[st
 
 
 def paginate[T](items: Sequence[T], params: PageParams) -> tuple[list[T], PageMeta]:
-    """Pàgina d'una llista ja calculada; una pàgina fora de rang retorna una llista buida."""
+    """Page of an already computed list; an out-of-range page returns an empty list."""
     total = len(items)
     meta = PageMeta(
         page=params.page,
@@ -96,19 +96,19 @@ def paginate[T](items: Sequence[T], params: PageParams) -> tuple[list[T], PageMe
 
 
 def page_meta(meta: PageMeta, **filters: Any) -> dict[str, Any]:
-    """`meta` d'una resposta paginada: paginació + filtres aplicats."""
+    """`meta` of a paginated response: pagination + applied filters."""
     return {**meta.model_dump(), "filters": filters}
 
 
 def top_counts(counts: dict[str, int], limit: int = 10) -> str:
-    """Text "A (3), B (2)..." amb els valors més grans, per als missatges de `missing`."""
+    """Text "A (3), B (2)..." with the largest values, for the `missing` messages."""
     ordered = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     text = ", ".join(f"{key} ({value})" for key, value in ordered[:limit])
     return text + (f" and {len(ordered) - limit} more" if len(ordered) > limit else "")
 
 
 async def build_quality(db: AsyncDatabase, sources: Sequence[EtlSource], missing: list[str]) -> Quality:
-    """Bloc `quality`: frescor de les fonts utilitzades, `degraded` si alguna no està al dia i què falta."""
+    """`quality` block: freshness of the sources used, `degraded` if any is not up to date, and what is missing."""
     statuses = await all_sources_status(db)
     used = {source: statuses[source] for source in sources}
     return Quality(
@@ -119,22 +119,22 @@ async def build_quality(db: AsyncDatabase, sources: Sequence[EtlSource], missing
 
 
 async def validate_area(db: AsyncDatabase, area: str, field_name: str = "area") -> str:
-    """Àrea de TheMealDB existent (400 si no)."""
+    """Existing TheMealDB area (400 otherwise)."""
     return canonical(area, await q.distinct_values(db, MEALS, "area"), field_name)
 
 
 async def validate_category(db: AsyncDatabase, category: str) -> str:
-    """Categoria de TheMealDB existent (400 si no)."""
+    """Existing TheMealDB category (400 otherwise)."""
     return canonical(category, await q.distinct_values(db, MEALS, "category"), "category")
 
 
 async def validate_region(db: AsyncDatabase, region: str) -> str:
-    """Regió de REST Countries existent (400 si no, també si encara no hi ha països)."""
+    """Existing REST Countries region (400 otherwise, also if there are no countries yet)."""
     return canonical(region, await q.distinct_values(db, COUNTRIES, "region"), "region")
 
 
 async def validate_country(db: AsyncDatabase, cca3: str) -> str:
-    """Codi ISO alpha-3 d'un país desat (400 si no)."""
+    """ISO alpha-3 code of a stored country (400 otherwise)."""
     code = cca3.strip().upper()
     if len(code) != 3 or not code.isalpha():
         raise invalid("country", "expected an ISO 3166-1 alpha-3 code (e.g. ESP)")
@@ -143,12 +143,12 @@ async def validate_country(db: AsyncDatabase, cca3: str) -> str:
     return code
 
 
-# --- Dades creuades (TheMealDB + REST Countries) ----------------------------------------------
+# --- Cross-source data (TheMealDB + REST Countries) -------------------------------------------
 
 
 @dataclass
 class CrossData:
-    """Països, mapeig àrea -> països i receptes per àrea, amb els buits detectats."""
+    """Countries, area -> countries mapping and recipes per area, with the gaps detected."""
 
     countries: dict[str, dict[str, Any]]
     area_map: dict[str, list[str]]
@@ -156,34 +156,34 @@ class CrossData:
     missing: list[str] = field(default_factory=list)
 
     def areas_of(self, cca3: str) -> list[str]:
-        """Àrees de TheMealDB mapades a un país."""
+        """TheMealDB areas mapped to a country."""
         return sorted(area for area, codes in self.area_map.items() if cca3 in codes)
 
     def areas_in(self, cca3s: set[str]) -> set[str]:
-        """Àrees mapades a algun dels països donats."""
+        """Areas mapped to any of the given countries."""
         return {area for area, codes in self.area_map.items() if cca3s.intersection(codes)}
 
     def in_region(self, region: str | None) -> dict[str, dict[str, Any]]:
-        """Països d'una regió (tots si és None)."""
+        """Countries of a region (all if None)."""
         return {c: doc for c, doc in self.countries.items() if region is None or doc.get("region") == region}
 
     def recipes_of(self, cca3: str) -> int:
-        """Receptes atribuïdes a un país: les de totes les seves àrees (una àrea compartida compta per a tots)."""
+        """Recipes attributed to a country: those of all its areas (a shared area counts for all of them)."""
         return sum(self.recipes_by_area.get(area, 0) for area in self.areas_of(cca3))
 
     def recipes_of_group(self, cca3s: set[str]) -> int:
-        """Receptes diferents d'un grup de països (cada àrea es compta una sola vegada)."""
+        """Distinct recipes of a group of countries (each area is counted only once)."""
         return sum(self.recipes_by_area.get(area, 0) for area in self.areas_in(cca3s))
 
     def ref(self, cca3: str) -> CountryRef:
-        """Codi i nom d'un país."""
+        """Code and name of a country."""
         return CountryRef(cca3=cca3, name=self.countries[cca3].get("name_common", cca3))
 
 
 def data_gaps(
     countries: dict[str, Any], recipes_by_area: dict[str, int], area_map: dict[str, list[str]]
 ) -> list[str]:
-    """Missatges de `quality.missing` comuns: fonts sense dades i àrees sense país (amb les seves receptes)."""
+    """Common `quality.missing` messages: sources without data and areas without a country (with their recipes)."""
     missing = []
     if not recipes_by_area:
         missing.append("mealdb: no recipes stored yet")
@@ -199,7 +199,7 @@ def data_gaps(
 
 
 async def load_cross(db: AsyncDatabase, recipes_by_area: dict[str, int] | None = None) -> CrossData:
-    """Carrega països, mapeig i receptes per àrea; descarta codis del mapeig que ja no són a `countries`."""
+    """Loads countries, mapping and recipes per area; drops mapping codes that are no longer in `countries`."""
     countries = await q.countries(db)
     raw_map = await q.area_map(db)
     area_map = {area: [c for c in codes if c in countries] for area, codes in raw_map.items()}
@@ -213,7 +213,7 @@ async def load_cross(db: AsyncDatabase, recipes_by_area: dict[str, int] | None =
 
 
 def _sort_key(sort: CoverageSort, recipes: int, per_million: float | None, population: int, name: str) -> tuple:
-    """Clau d'ordenació: descendent per a les mètriques (None al final), alfabètic per al nom."""
+    """Sort key: descending for the metrics (None last), alphabetical for the name."""
     if sort == "name":
         return (name,)
     value = {"recipes": recipes, "per_million": per_million, "population": population}[sort]
@@ -228,7 +228,7 @@ async def coverage(
     sort: CoverageSort,
     params: PageParams,
 ) -> Envelope[CoverageData]:
-    """Receptes per país o per regió i per milió d'habitants, amb la cobertura global."""
+    """Recipes per country or per region and per million inhabitants, with the global coverage."""
     if region is not None:
         region = await validate_region(db, region)
     data = await load_cross(db)
@@ -301,9 +301,9 @@ async def coverage(
 async def areas_for_filters(
     db: AsyncDatabase, area: str | None, region: str | None, country: str | None
 ) -> tuple[list[str] | None, dict[str, Any], list[str], bool]:
-    """Resol els filtres d'àrea, regió i país a una llista d'àrees (None = totes).
+    """Resolves the area, region and country filters to a list of areas (None = all).
 
-    Retorna `(àrees, filtres canònics, missing, fa servir REST Countries)`.
+    Returns `(areas, canonical filters, missing, uses REST Countries)`.
     """
     filters: dict[str, Any] = {}
     missing: list[str] = []
@@ -337,7 +337,7 @@ async def top_ingredients(
     country: str | None,
     params: PageParams,
 ) -> Envelope[TopIngredientsData]:
-    """Ingredients més freqüents de les receptes que compleixen els filtres, paginats."""
+    """Most frequent ingredients of the recipes that match the filters, paginated."""
     areas, filters, missing, cross = await areas_for_filters(db, area, region, country)
     if category is not None:
         filters["category"] = await validate_category(db, category)
@@ -369,7 +369,7 @@ async def top_ingredients(
 
 
 async def categories(db: AsyncDatabase, area: str | None, region: str | None) -> Envelope[CategoriesData]:
-    """Distribució de les receptes per categoria, opcionalment d'una àrea o d'una regió."""
+    """Distribution of the recipes per category, optionally of one area or one region."""
     areas, filters, missing, cross = await areas_for_filters(db, area, region, None)
     counts: list[tuple[str | None, int]] = []
     if areas is None or areas:
@@ -394,14 +394,14 @@ async def categories(db: AsyncDatabase, area: str | None, region: str | None) ->
 
 
 def _midnight(day: date) -> datetime:
-    """Inici del dia en UTC."""
+    """Start of the day in UTC."""
     return datetime.combine(day, time.min, tzinfo=UTC)
 
 
 async def growth(
     db: AsyncDatabase, date_from: date | None, date_to: date | None, granularity: stats.Granularity
 ) -> Envelope[GrowthData]:
-    """Receptes noves per període (segons `first_seen_at`) i total acumulat, amb tots els períodes alineats."""
+    """New recipes per period (by `first_seen_at`) and cumulative total, with all the periods aligned."""
     today = datetime.now(UTC).date()
     date_to = date_to or today
     date_from = date_from or date_to - timedelta(days=90)
@@ -447,8 +447,8 @@ async def growth(
 async def similarity(
     db: AsyncDatabase, areas: str | None, region: str | None, min_recipes: int, top: int
 ) -> Envelope[SimilarityData]:
-    """Matriu de Jaccard entre cuines; el càlcul es llegeix de la cache Redis si ja s'ha fet (vegeu `cache.py`)."""
-    # Els filtres de text no distingeixen majúscules: "italian" i "Italian" comparteixen entrada
+    """Jaccard matrix between cuisines; the computation is read from the Redis cache if already done (see `cache.py`)."""
+    # Text filters are case-insensitive: "italian" and "Italian" share an entry
     params = {
         "areas": areas.casefold() if areas is not None else None,
         "region": region.casefold() if region is not None else None,
@@ -463,7 +463,7 @@ async def similarity(
         data, filters, missing = await _compute_similarity(db, areas, region, min_recipes, top)
         value = {"data": data.model_dump(mode="json"), "filters": filters, "missing": missing}
         await cache.set_similarity(gen, params, value)
-    # `quality` sempre es recalcula: l'estat de les fonts pot canviar sense que canviïn les dades
+    # `quality` is always recomputed: the state of the sources can change without the data changing
     sources = BOTH_SOURCES if region is not None else MEALDB_ONLY
     return Envelope(data=data, meta={"filters": filters}, quality=await build_quality(db, sources, missing))
 
@@ -471,7 +471,7 @@ async def similarity(
 async def _compute_similarity(
     db: AsyncDatabase, areas: str | None, region: str | None, min_recipes: int, top: int
 ) -> tuple[SimilarityData, dict[str, Any], list[str]]:
-    """Calcula la matriu de Jaccard; retorna les dades, els filtres aplicats i el que falta."""
+    """Computes the Jaccard matrix; returns the data, the applied filters and what is missing."""
     recipes = await q.recipes_by_area(db)
     missing: list[str] = []
     filters: dict[str, Any] = {"min_recipes": min_recipes}
@@ -519,20 +519,20 @@ async def _compute_similarity(
 
 
 def _pair_group(values: list[float]) -> PairGroup:
-    """Nombre de parelles, mitjana i mediana del Jaccard."""
+    """Number of pairs, mean and median of the Jaccard."""
     s = stats.summary(values)
     return PairGroup(pairs=len(values), mean_jaccard=s["mean"], median_jaccard=s["median"])
 
 
 def are_neighbours(a: dict[str, Any], a_code: str, b: dict[str, Any], b_code: str) -> bool:
-    """Dos països són veïns si algun dels dos té l'altre a `borders`."""
+    """Two countries are neighbours if either has the other in `borders`."""
     return b_code in (a.get("borders") or []) or a_code in (b.get("borders") or [])
 
 
 async def neighbours(
     db: AsyncDatabase, region: str | None, min_recipes: int, params: PageParams
 ) -> Envelope[NeighboursData]:
-    """Compara la similitud d'ingredients (Jaccard) entre països veïns i entre països no veïns."""
+    """Compares the ingredient similarity (Jaccard) between neighbouring and non-neighbouring countries."""
     if region is not None:
         region = await validate_region(db, region)
     data = await load_cross(db)
@@ -556,7 +556,7 @@ async def neighbours(
     shared_area = 0
     for a, b, j, shared in stats.pairwise_jaccard(country_sets):
         if country_areas[a] & country_areas[b]:
-            shared_area += 1  # Mateixa àrea (gentilici compartit): Jaccard 1 per construcció
+            shared_area += 1  # Same area (shared demonym): Jaccard 1 by construction
         elif are_neighbours(data.countries[a], a, data.countries[b], b):
             neighbour_pairs.append((a, b, j, shared))
         else:
@@ -609,7 +609,7 @@ Y_LABELS = {
 
 
 def x_value(doc: dict[str, Any], x: CorrelationX) -> float | None:
-    """Variable del país: població, superfície (km²), densitat (hab./km²) o nombre de fronteres terrestres."""
+    """Country variable: population, area (km²), density (inhab./km²) or number of land borders."""
     population, area = doc.get("population") or 0, doc.get("area")
     if x == "population":
         return float(population) if population > 0 else None
@@ -621,7 +621,7 @@ def x_value(doc: dict[str, Any], x: CorrelationX) -> float | None:
 
 
 def interpret(rho: float | None, p_value: float | None, x: CorrelationX, y: CorrelationY) -> str:
-    """Frase que explica el resultat de la correlació."""
+    """Sentence that explains the result of the correlation."""
     if rho is None:
         return "Not enough data to compute the correlation (at least 3 countries with varying values are needed)."
     label = stats.strength(rho)
@@ -639,7 +639,7 @@ def interpret(rho: float | None, p_value: float | None, x: CorrelationX, y: Corr
 async def correlation(
     db: AsyncDatabase, x: CorrelationX, y: CorrelationY, region: str | None, include_zero: bool
 ) -> Envelope[CorrelationData]:
-    """Correlació de Spearman entre una variable del país (REST Countries) i les seves receptes (TheMealDB)."""
+    """Spearman correlation between a country variable (REST Countries) and its recipes (TheMealDB)."""
     if region is not None:
         region = await validate_region(db, region)
     data = await load_cross(db)
@@ -707,7 +707,7 @@ async def correlation(
 async def landlocked_seafood(
     db: AsyncDatabase, region: str | None, params: PageParams
 ) -> Envelope[LandlockedSeafoodData]:
-    """Proporció de receptes de peix o marisc als països sense litoral i als països amb costa."""
+    """Share of fish or seafood recipes in landlocked countries and in coastal countries."""
     if region is not None:
         region = await validate_region(db, region)
     seafood = await q.seafood_by_area(db)
@@ -715,11 +715,11 @@ async def landlocked_seafood(
     scope = data.in_region(region)
 
     def seafood_of(areas: Iterable[str]) -> int:
-        """Receptes de peix o marisc d'un conjunt d'àrees."""
+        """Fish or seafood recipes of a set of areas."""
         return sum(seafood.get(area, (0, 0))[1] for area in areas)
 
     def group(landlocked: bool) -> tuple[SeafoodGroup, int, int]:
-        """Estadístics d'un grup i els seus totals (receptes, de peix o marisc)."""
+        """Statistics of a group and its totals (recipes, fish or seafood ones)."""
         members = {c for c, doc in scope.items() if bool(doc.get("landlocked")) == landlocked}
         areas = data.areas_in(members)
         recipes, fish = data.recipes_of_group(members), seafood_of(areas)
@@ -737,7 +737,7 @@ async def landlocked_seafood(
 
     landlocked, l_fish, l_total = group(True)
     coastal, c_fish, c_total = group(False)
-    # Amb els recomptes, no amb les proporcions ja arrodonides
+    # With the counts, not with the already rounded proportions
     both = bool(l_total and c_total)
     l_share, c_share = (l_fish / l_total, c_fish / c_total) if both else (0.0, 0.0)
     summary = SeafoodSummary(

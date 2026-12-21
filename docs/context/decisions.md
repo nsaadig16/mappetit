@@ -6,7 +6,7 @@ substituïdes si canvien.
 
 ## Convencions
 
-- **Idioma:** documentació, docstrings i comentaris en català; identificadors de codi en anglès.
+- **Idioma:** documentació en català; identificadors de codi, docstrings i comentaris en anglès (des del 2026-12-21).
 - **Estructura del backend:** un paquet per domini a `backend/src/app/` (`auth`, `users`,
   `ingestion`, `analytics`, `admin`, `health`), cadascun amb `router.py`, `service.py`,
   `models.py` i `schemas.py` segons calgui. Els routers no contenen lògica de negoci.
@@ -165,3 +165,4 @@ substituïdes si canvien.
 | 2026-12-19 | Si Redis falla, `/similarity` es calcula com abans i durant 30 s no s'hi torna a provar (timeouts de 0,5 s); la invalidació s'intenta sempre | La cache és una optimització: mai pot fer fallar ni alentir l'API (N1) | Retornar error si Redis no respon; provar Redis a cada petició (cada una pagaria el timeout) |
 | 2026-12-20 | CI a cada `push` i `pull_request` (i encara manual amb `workflow_dispatch`) | Cada PR mostra si el lint i els tests passen abans de fusionar-lo a `main` | Només manual (ningú no l'executava); només als PR (els push a una branca sense PR no es comprovarien) |
 | 2026-12-21 | Informe en Quarto (`docs/report/report.qmd`, figures a `docs/report/figures/`, diagrames en Mermaid) amb `make report` (previsualització) i `make report-pdf` (PDF) | L'informe es versiona al repo al costat del codi i de `decisions.md`, en Markdown, i el PDF es genera amb una sola comanda | Word o Google Docs (fora del repo, sense historial al costat del codi); LaTeX directe (més feixuc d'escriure) |
+| 2026-12-21 | Tots els comentaris i docstrings del codi en anglès (backend, tests, frontend, `docker-compose.yml`, `.env.example`, `Makefile`, CI); la documentació (`docs/`, README) continua en català | Un sol idioma al codi, el mateix que els identificadors, els missatges d'error i OpenAPI; abans la part de Naïm era en català i la d'Edu en anglès | Mantenir la barreja per autor; tot en català |

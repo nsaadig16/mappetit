@@ -15,7 +15,7 @@ jobs:
       COUNTRIES_API_KEY: ci-dummy
     steps:
       - uses: actions/checkout@v4
-      # Replica set d'un sol node (els serveis de GitHub Actions no permeten passar --replSet)
+      # Single-node replica set (GitHub Actions services cannot be passed --replSet)
       - name: Start MongoDB replica set
         run: |
           docker run -d --name mongo -p 27017:27017 mongo:8 --replSet rs0 --bind_ip_all

@@ -1,4 +1,4 @@
-"""Consultes i pipelines d'agregació de MongoDB que alimenten service.py (retornen estructures simples)."""
+"""MongoDB queries and aggregation pipelines that feed service.py (they return simple structures)."""
 from datetime import date, datetime
 from typing import Any
 
@@ -8,7 +8,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.analytics.stats import SEAFOOD_REGEX, Granularity
 from app.ingestion.models import AREA_COUNTRY_MAP, COUNTRIES, MEALS
 
-# Camps de `countries` que fa servir l'analítica (mai es retornen tal qual: només dades derivades)
+# Fields of `countries` used by the analytics (never returned as is: only derived data)
 COUNTRY_FIELDS = {
     "name_common": 1,
     "region": 1,
@@ -21,7 +21,7 @@ COUNTRY_FIELDS = {
 
 
 def meal_match(areas: list[str] | None = None, category: str | None = None) -> dict[str, Any]:
-    """Filtre de `meals` per àrees i categoria (None = sense filtre)."""
+    """Filter of `meals` by areas and category (None = no filter)."""
     match: dict[str, Any] = {}
     if areas is not None:
         match["area"] = {"$in": areas}
@@ -31,12 +31,12 @@ def meal_match(areas: list[str] | None = None, category: str | None = None) -> d
 
 
 async def countries(db: AsyncDatabase) -> dict[str, dict[str, Any]]:
-    """Tots els països `{cca3: document reduït}`."""
+    """All the countries `{cca3: reduced document}`."""
     return {doc["_id"]: doc async for doc in db[COUNTRIES].find({}, COUNTRY_FIELDS)}
 
 
 async def area_map(db: AsyncDatabase) -> dict[str, list[str]]:
-    """Mapeig `{àrea: [cca3, ...]}` agrupat a partir d'`area_country_map`."""
+    """Mapping `{area: [cca3, ...]}` grouped from `area_country_map`."""
     pipeline = [
         {"$match": {"cca3": {"$ne": None}}},
         {"$group": {"_id": "$area", "codes": {"$addToSet": "$cca3"}}},
@@ -46,12 +46,12 @@ async def area_map(db: AsyncDatabase) -> dict[str, list[str]]:
 
 
 async def distinct_values(db: AsyncDatabase, collection: str, key: str) -> list[str]:
-    """Valors diferents (no buits) d'un camp: àrees, categories o regions."""
+    """Distinct (non-empty) values of a field: areas, categories or regions."""
     return sorted(v for v in await db[collection].distinct(key) if isinstance(v, str) and v)
 
 
 async def recipes_by_area(db: AsyncDatabase, category: str | None = None) -> dict[str, int]:
-    """Nombre de receptes per àrea (opcionalment d'una categoria)."""
+    """Number of recipes per area (optionally of one category)."""
     pipeline = [
         {"$match": {"area": {"$ne": None}, **meal_match(category=category)}},
         {"$group": {"_id": "$area", "recipes": {"$sum": 1}}},
@@ -61,7 +61,7 @@ async def recipes_by_area(db: AsyncDatabase, category: str | None = None) -> dic
 
 
 async def ingredient_sets_by_area(db: AsyncDatabase, areas: list[str] | None = None) -> dict[str, set[str]]:
-    """Conjunt d'ingredients diferents de cada àrea (`$unwind` + `$addToSet`)."""
+    """Set of distinct ingredients of each area (`$unwind` + `$addToSet`)."""
     pipeline = [
         {"$match": {"area": {"$ne": None}, **meal_match(areas=areas)}},
         {"$unwind": "$ingredients"},
@@ -72,7 +72,7 @@ async def ingredient_sets_by_area(db: AsyncDatabase, areas: list[str] | None = N
 
 
 async def seafood_by_area(db: AsyncDatabase) -> dict[str, tuple[int, int]]:
-    """Per àrea, `(receptes, receptes de peix o marisc)`: categoria `Seafood` o algun ingredient de `SEAFOOD_REGEX`."""
+    """Per area, `(recipes, fish or seafood recipes)`: category `Seafood` or some ingredient matching `SEAFOOD_REGEX`."""
     is_seafood = {
         "$or": [
             {"$eq": ["$category", "Seafood"]},
@@ -100,10 +100,10 @@ async def seafood_by_area(db: AsyncDatabase) -> dict[str, tuple[int, int]]:
 async def top_ingredients(
     db: AsyncDatabase, match: dict[str, Any], skip: int, limit: int
 ) -> tuple[list[tuple[str, int]], int, int]:
-    """Ingredients ordenats per nombre de receptes: `(pàgina [(ingredient, receptes)], total d'ingredients, receptes)`.
+    """Ingredients sorted by number of recipes: `(page [(ingredient, recipes)], total ingredients, recipes)`.
 
-    Un `$facet` calcula en una sola consulta el total de receptes filtrades, el total d'ingredients diferents
-    i la pàgina demanada (empats ordenats alfabèticament perquè la paginació sigui estable).
+    A `$facet` computes in a single query the total of filtered recipes, the total of distinct ingredients
+    and the requested page (ties sorted alphabetically so that the pagination is stable).
     """
     by_ingredient = [
         {"$unwind": "$ingredients"},
@@ -127,7 +127,7 @@ async def top_ingredients(
 
 
 async def recipes_by_category(db: AsyncDatabase, match: dict[str, Any]) -> list[tuple[str | None, int]]:
-    """Nombre de receptes per categoria (None = recepta sense categoria), de més a menys."""
+    """Number of recipes per category (None = recipe without category), from most to least."""
     pipeline = [
         {"$match": match},
         {"$group": {"_id": "$category", "recipes": {"$sum": 1}}},
@@ -140,7 +140,7 @@ async def recipes_by_category(db: AsyncDatabase, match: dict[str, Any]) -> list[
 async def new_recipes_by_period(
     db: AsyncDatabase, start: datetime, end: datetime, unit: Granularity
 ) -> dict[date, int]:
-    """Receptes vistes per primer cop (`first_seen_at`) a `[start, end)`, agrupades per període amb `$dateTrunc`."""
+    """Recipes seen for the first time (`first_seen_at`) in `[start, end)`, grouped by period with `$dateTrunc`."""
     trunc: dict[str, Any] = {"date": "$first_seen_at", "unit": unit, "timezone": "UTC"}
     if unit == "week":
         trunc["startOfWeek"] = "monday"
@@ -153,12 +153,12 @@ async def new_recipes_by_period(
 
 
 async def recipes_seen_before(db: AsyncDatabase, moment: datetime) -> int:
-    """Receptes que ja s'havien vist abans de `moment` (base de l'acumulat)."""
+    """Recipes already seen before `moment` (base of the cumulative total)."""
     return await db[MEALS].count_documents({"first_seen_at": {"$lt": moment}})
 
 
 async def first_seen(db: AsyncDatabase) -> datetime | None:
-    """Data de la primera recepta ingerida (la primera execució de l'ETL de TheMealDB amb dades)."""
+    """Date of the first ingested recipe (the first TheMealDB ETL run with data)."""
     doc = await db[MEALS].find_one(
         {"first_seen_at": {"$ne": None}}, {"first_seen_at": 1}, sort=[("first_seen_at", ASCENDING)]
     )

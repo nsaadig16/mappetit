@@ -1,4 +1,4 @@
-"""Client httpx compartit: timeout explícit, reintents amb backoff exponencial (tenacity) només per timeout/5xx/429."""
+"""Shared httpx client: explicit timeout, retries with exponential backoff (tenacity) only for timeout/5xx/429."""
 import asyncio
 import time
 from collections.abc import Mapping
@@ -19,15 +19,15 @@ from app.config import settings
 
 logger = structlog.get_logger(__name__)
 
-# Status que es consideren transitoris (N1): es reintenten. La resta de 4xx no.
+# Statuses considered transient (N1): they are retried. The rest of the 4xx are not.
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
-# Límit superior d'espera entre intents, també quan la font envia un Retry-After més llarg
+# Upper bound of the wait between attempts, also when the source sends a longer Retry-After
 MAX_BACKOFF_SECONDS = 30.0
 USER_AGENT = "mappetit/0.1 (UdL Distributed Computing project)"
 
 
 class ExternalAPIError(Exception):
-    """Error en cridar una API externa; `retryable` indica si és transitori (timeout, 5xx, 429)."""
+    """Error when calling an external API; `retryable` says whether it is transient (timeout, 5xx, 429)."""
 
     def __init__(
         self,
@@ -50,7 +50,7 @@ class ExternalAPIError(Exception):
 
 
 class RateLimiter:
-    """Garanteix un interval mínim entre peticions a una mateixa font (p. ex. 1 petició/s a TheMealDB)."""
+    """Guarantees a minimum interval between requests to the same source (e.g. 1 request/s to TheMealDB)."""
 
     def __init__(self, min_interval_seconds: float) -> None:
         self.min_interval = min_interval_seconds
@@ -58,7 +58,7 @@ class RateLimiter:
         self._last = 0.0
 
     async def wait(self) -> None:
-        """Espera fins que hagi passat l'interval mínim des de l'última petició."""
+        """Waits until the minimum interval since the last request has passed."""
         async with self._lock:
             delay = self._last + self.min_interval - time.monotonic()
             if delay > 0:
@@ -70,7 +70,7 @@ _client: httpx.AsyncClient | None = None
 
 
 def get_client() -> httpx.AsyncClient:
-    """Retorna el client httpx compartit (es crea la primera vegada, amb timeout explícit)."""
+    """Returns the shared httpx client (created the first time, with an explicit timeout)."""
     global _client
     if _client is None or _client.is_closed:
         _client = httpx.AsyncClient(
@@ -82,7 +82,7 @@ def get_client() -> httpx.AsyncClient:
 
 
 async def close_client() -> None:
-    """Tanca el client compartit en aturar l'aplicació."""
+    """Closes the shared client when the application stops."""
     global _client
     if _client is not None:
         await _client.aclose()
@@ -90,7 +90,7 @@ async def close_client() -> None:
 
 
 def _parse_retry_after(value: str | None) -> float | None:
-    """Converteix la capçalera Retry-After (segons o data HTTP) en segons d'espera."""
+    """Turns the Retry-After header (seconds or HTTP date) into seconds to wait."""
     if not value:
         return None
     try:
@@ -104,7 +104,7 @@ def _parse_retry_after(value: str | None) -> float | None:
 
 
 def _is_retryable(exc: BaseException) -> bool:
-    """Només es reintenten els errors transitoris."""
+    """Only transient errors are retried."""
     return isinstance(exc, ExternalAPIError) and exc.retryable
 
 
@@ -112,7 +112,7 @@ _exponential = wait_exponential_jitter(initial=1, max=MAX_BACKOFF_SECONDS, jitte
 
 
 def _wait(state: RetryCallState) -> float:
-    """Backoff exponencial amb jitter; si la font envia Retry-After (429), es respecta (amb un màxim)."""
+    """Exponential backoff with jitter; if the source sends Retry-After (429), it is honoured (with a maximum)."""
     exc = state.outcome.exception() if state.outcome else None
     backoff = _exponential(state)
     if isinstance(exc, ExternalAPIError) and exc.retry_after is not None:
@@ -121,7 +121,7 @@ def _wait(state: RetryCallState) -> float:
 
 
 def _log_retry(state: RetryCallState) -> None:
-    """Registra cada reintent (sense capçaleres: la clau de REST Countries hi viatja)."""
+    """Logs each retry (without headers: the REST Countries key travels in them)."""
     exc = state.outcome.exception() if state.outcome else None
     logger.warning(
         "http_retry",
@@ -140,7 +140,7 @@ async def _request_once(
     headers: Mapping[str, str] | None,
     rate_limiter: RateLimiter | None,
 ) -> Any:
-    """Fa una sola petició GET i la classifica: JSON si és 2xx, ExternalAPIError si no."""
+    """Makes a single GET request and classifies it: JSON if 2xx, ExternalAPIError otherwise."""
     if rate_limiter is not None:
         await rate_limiter.wait()
 
@@ -149,12 +149,12 @@ async def _request_once(
     except httpx.TimeoutException as exc:
         raise ExternalAPIError(source, f"timeout: {type(exc).__name__}", retryable=True) from exc
     except httpx.TransportError as exc:
-        # Connexió refusada, DNS, xarxa tallada (make cut-internet)...: transitori
+        # Connection refused, DNS, network cut (make cut-internet)...: transient
         raise ExternalAPIError(source, f"network error: {type(exc).__name__}", retryable=True) from exc
 
     status = response.status_code
     if status in RETRYABLE_STATUS:
-        # El cos d'un 429/5xx pot ser HTML (Cloudflare a REST Countries): no es llegeix com a JSON
+        # The body of a 429/5xx may be HTML (Cloudflare on REST Countries): it is not read as JSON
         raise ExternalAPIError(
             source,
             "transient error",
@@ -180,7 +180,7 @@ async def get_json(
     rate_limiter: RateLimiter | None = None,
     max_attempts: int | None = None,
 ) -> Any:
-    """GET a una API externa amb timeout, reintents (timeout/xarxa/5xx/429) i límit de peticions opcional."""
+    """GET to an external API with timeout, retries (timeout/network/5xx/429) and optional rate limit."""
     retrying = AsyncRetrying(
         retry=retry_if_exception(_is_retryable),
         stop=stop_after_attempt(max_attempts or settings.http_max_retries),

@@ -1,4 +1,4 @@
-"""Esquemes de sortida de les execucions d'ETL."""
+"""Output schemas of the ETL runs."""
 from datetime import datetime
 from typing import Literal
 
@@ -9,7 +9,7 @@ from app.ingestion.models import EtlRun, EtlSource, EtlStatus, EtlTrigger
 
 
 class EtlRunOut(BaseModel):
-    """Una execució d'ETL tal com la veu l'admin."""
+    """An ETL run as the admin sees it."""
 
     run_id: str
     source: EtlSource
@@ -25,7 +25,7 @@ class EtlRunOut(BaseModel):
 
     @classmethod
     def from_run(cls, run: EtlRun) -> "EtlRunOut":
-        """Construeix la sortida a partir del document d'`etl_runs`."""
+        """Builds the output from the `etl_runs` document."""
         duration = (
             round((run.finished_at - run.started_at).total_seconds(), 2) if run.finished_at else None
         )
@@ -45,7 +45,7 @@ class EtlRunOut(BaseModel):
 
 
 class EtlRunAccepted(BaseModel):
-    """Resposta 202 de `POST /etl/{source}/run`: l'execució continua en segon pla."""
+    """202 response of `POST /etl/{source}/run`: the run continues in the background."""
 
     run_id: str
     source: EtlSource
@@ -57,7 +57,7 @@ SourceState = Literal["ok", "stale", "failing", "no_data"]
 
 
 class SourceStatus(BaseModel):
-    """Estat d'una font externa per a `/health` i per al bloc `quality` de l'analítica."""
+    """State of an external source for `/health` and for the `quality` block of the analytics."""
 
     status: SourceState
     degraded: bool
@@ -70,7 +70,7 @@ class SourceStatus(BaseModel):
     next_run: datetime | None
 
     def to_quality(self) -> SourceQuality:
-        """Versió reduïda per a `quality.sources` de l'embolcall analític."""
+        """Reduced version for `quality.sources` of the analytics envelope."""
         return SourceQuality(
             last_success=self.last_success, age_hours=self.age_hours, last_error=self.last_error
         )

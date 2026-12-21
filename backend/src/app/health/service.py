@@ -1,4 +1,4 @@
-"""Estat de la plataforma per a GET /health: base de dades, cada font externa i el scheduler."""
+"""Platform state for GET /health: database, each external source and the scheduler."""
 from typing import Literal
 
 from pydantic import BaseModel
@@ -13,13 +13,13 @@ OverallStatus = Literal["ok", "degraded", "down"]
 
 
 class DatabaseHealth(BaseModel):
-    """Estat del replica set de MongoDB."""
+    """State of the MongoDB replica set."""
 
     status: Literal["up", "down"]
 
 
 class HealthReport(BaseModel):
-    """Resposta de /health: `down` si la BD no respon, `degraded` si alguna font no està al dia."""
+    """/health response: `down` if the DB does not respond, `degraded` if any source is not up to date."""
 
     status: OverallStatus
     database: DatabaseHealth
@@ -28,7 +28,7 @@ class HealthReport(BaseModel):
 
 
 async def build_report(db: AsyncDatabase) -> HealthReport:
-    """Comprova la BD (timeout de 2 s) i, si respon, l'estat de cada font a partir d'`etl_runs`."""
+    """Checks the DB (2 s timeout) and, if it responds, the state of each source from `etl_runs`."""
     database_up = await check_database()
     sources = await all_sources_status(db) if database_up else {}
     if not database_up:

@@ -33,9 +33,9 @@ cut-internet:
 restore-internet:
 	docker network connect mappetit_egress mappetit-backend-1
 
-# Ús: make loadtest u=10 tag=before  ·  make loadtest u=50 tag=after
-# El login es fa un sol cop abans de començar (vegeu loadtest/locustfile.py) i tots els
-# usuaris arrenquen de cop, així els 60 s són de càrrega estable.
+# Usage: make loadtest u=10 tag=before  ·  make loadtest u=50 tag=after
+# The login happens only once before starting (see loadtest/locustfile.py) and all the
+# users start at once, so the 60 s are of steady load.
 u ?= 10
 t ?= 60s
 tag ?= before

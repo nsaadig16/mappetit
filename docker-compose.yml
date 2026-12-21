@@ -1,9 +1,9 @@
 name: mappetit
 
 services:
-  # Replica set de MongoDB amb 3 nodes (rs0): replicació i failover automàtic.
-  # mongo1 inicia el replica set al seu healthcheck la primera vegada (rs.initiate) i només
-  # passa a healthy quan hi ha un primari elegit.
+  # MongoDB replica set with 3 nodes (rs0): replication and automatic failover.
+  # mongo1 initiates the replica set in its healthcheck the first time (rs.initiate) and only
+  # becomes healthy when a primary has been elected.
   mongo1:
     image: mongo:8
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
@@ -68,9 +68,9 @@ services:
     networks: [internal, egress]
 
 networks:
-  internal:      # Mongo, Redis i backend; sense sortida a internet
+  internal:      # Mongo, Redis and backend; no internet access
     internal: true
-  egress:        # sortida a internet; a la demo de fallada se'n desconnecta el backend
+  egress:        # internet access; in the failure demo the backend is disconnected from it
     driver: bridge
 
 volumes:

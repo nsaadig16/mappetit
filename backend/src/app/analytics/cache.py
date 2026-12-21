@@ -1,16 +1,16 @@
-"""Cache Redis del càlcul de /analytics/similarity (millora del load test, N2).
+"""Redis cache of the /analytics/similarity computation (load test improvement, N2).
 
-Per a cada combinació de paràmetres es desa el resultat del càlcul (`data`, filtres aplicats i
-`missing`). El bloc `quality` no es desa: es recalcula a cada petició perquè `degraded` i l'edat de
-les dades siguin sempre actuals.
+For each combination of parameters the result of the computation is stored (`data`, applied filters and
+`missing`). The `quality` block is not stored: it is recomputed on each request so that `degraded` and the
+age of the data are always current.
 
-Invalidació per generació: cada ETL que acaba (i cada arrencada de l'API) incrementa un comptador a
-Redis que forma part de la clau, de manera que les entrades antigues deixen de servir-se i caduquen
-soles pel TTL. Un càlcul que comença abans d'una invalidació es desa amb la generació antiga i ja no
-es llegeix mai.
+Invalidation by generation: each ETL that finishes (and each API startup) increments a counter in
+Redis that is part of the key, so the old entries stop being served and expire on their own
+through the TTL. A computation that starts before an invalidation is stored with the old generation and is
+never read.
 
-Si Redis no respon, es calcula com abans i durant `REDIS_COOLDOWN_SECONDS` ni s'hi torna a provar:
-la cache mai pot fer fallar ni alentir l'API.
+If Redis does not respond, the result is computed as before and it is not retried for `REDIS_COOLDOWN_SECONDS`:
+the cache can never make the API fail or slow it down.
 """
 import hashlib
 import json
@@ -33,7 +33,7 @@ _down_until = 0.0
 
 
 def _client(force: bool = False) -> Redis | None:
-    """Client de Redis compartit; `None` si la cache està desactivada o Redis ha fallat fa poc (i no és `force`)."""
+    """Shared Redis client; `None` if the cache is disabled or Redis failed recently (and it is not `force`)."""
     global _redis
     if settings.analytics_cache_ttl_seconds <= 0 or (not force and time.monotonic() < _down_until):
         return None
@@ -45,20 +45,20 @@ def _client(force: bool = False) -> Redis | None:
 
 
 def _mark_down(exc: Exception) -> None:
-    """Deixa d'usar Redis durant un temps després d'un error."""
+    """Stops using Redis for a while after an error."""
     global _down_until
     _down_until = time.monotonic() + REDIS_COOLDOWN_SECONDS
     logger.warning("analytics_cache_unavailable", error=f"{type(exc).__name__}: {exc}")
 
 
 def _key(gen: str, params: dict[str, Any]) -> str:
-    """Clau d'una combinació de paràmetres dins d'una generació."""
+    """Key of a combination of parameters within a generation."""
     digest = hashlib.sha256(json.dumps(params, sort_keys=True).encode()).hexdigest()[:32]
     return f"analytics:similarity:{gen}:{digest}"
 
 
 async def get_similarity(params: dict[str, Any]) -> tuple[str | None, dict[str, Any] | None]:
-    """Retorna `(generació, resultat desat o None)`; `(None, None)` si la cache no està disponible."""
+    """Returns `(generation, stored result or None)`; `(None, None)` if the cache is not available."""
     redis = _client()
     if redis is None:
         return None, None
@@ -72,7 +72,7 @@ async def get_similarity(params: dict[str, Any]) -> tuple[str | None, dict[str, 
 
 
 async def set_similarity(gen: str | None, params: dict[str, Any], value: dict[str, Any]) -> None:
-    """Desa el resultat amb la generació llegida abans de calcular-lo (res si la cache no està disponible)."""
+    """Stores the result with the generation read before computing it (nothing if the cache is not available)."""
     redis = _client()
     if redis is None or gen is None:
         return
@@ -83,10 +83,10 @@ async def set_similarity(gen: str | None, params: dict[str, Any], value: dict[st
 
 
 async def invalidate() -> None:
-    """Invalida tots els resultats desats (en acabar un ETL o en arrencar l'API).
+    """Invalidates all the stored results (when an ETL finishes or the API starts).
 
-    Ho prova encara que Redis hagi fallat fa poc: és poc freqüent i, si es perdés, les dades noves no
-    es veurien fins que caduqués el TTL.
+    It is tried even if Redis failed recently: it is infrequent and, if it were lost, the new data would
+    not be seen until the TTL expired.
     """
     redis = _client(force=True)
     if redis is None:
@@ -98,7 +98,7 @@ async def invalidate() -> None:
 
 
 async def close() -> None:
-    """Tanca el client de Redis en aturar l'API."""
+    """Closes the Redis client when the API stops."""
     global _redis
     if _redis is not None:
         await _redis.aclose()

@@ -1,4 +1,4 @@
-"""Lògica de les execucions d'ETL: llançar-les en segon pla, consultar-les i calcular l'estat de cada font."""
+"""ETL run logic: launching them in the background, querying them and computing the state of each source."""
 import asyncio
 from datetime import UTC, datetime
 from typing import Any
@@ -18,18 +18,18 @@ from app.pagination import PageParams
 
 logger = structlog.get_logger(__name__)
 
-# Referències a les execucions en segon pla perquè el recol·lector no les aturi a mitges
+# References to the background runs so that the garbage collector does not stop them halfway
 _background: set[asyncio.Task[Any]] = set()
 
 
 async def _execute_detached(etl: BaseETL, run_id: str) -> None:
-    """Executa l'ETL fora de la petició; els seus logs porten `run_id` i no el `request_id`."""
+    """Runs the ETL outside the request; its logs carry `run_id` instead of `request_id`."""
     structlog.contextvars.clear_contextvars()
     await etl.execute(run_id)
 
 
 async def start_run(db: AsyncDatabase, source: EtlSource) -> str:
-    """Crea l'execució manual i la llança en segon pla; 409 si la font ja en té una en curs."""
+    """Creates the manual run and launches it in the background; 409 if the source already has one in progress."""
     etl = ETLS[source](db)
     try:
         run_id = await etl.start("manual")
@@ -43,13 +43,13 @@ async def start_run(db: AsyncDatabase, source: EtlSource) -> str:
 
 
 def _to_run(doc: dict[str, Any]) -> EtlRun:
-    """Document d'`etl_runs` a model (l'`ObjectId` passa a text)."""
+    """`etl_runs` document to model (the `ObjectId` becomes text)."""
     doc["_id"] = str(doc["_id"])
     return EtlRun.model_validate(doc)
 
 
 async def get_latest_run(db: AsyncDatabase, source: EtlSource) -> EtlRun:
-    """Última execució d'una font (en curs o acabada); 404 si no n'hi ha cap."""
+    """Last run of a source (in progress or finished); 404 if there is none."""
     run = await get_last_run(db, source)
     if run is None:
         raise AppError(404, ErrorCode.NOT_FOUND, f"No ETL runs for '{source}' yet")
@@ -57,7 +57,7 @@ async def get_latest_run(db: AsyncDatabase, source: EtlSource) -> EtlRun:
 
 
 async def get_run(db: AsyncDatabase, source: EtlSource, run_id: str) -> EtlRun:
-    """Una execució concreta d'una font; 404 si l'id no existeix o és d'una altra font."""
+    """A specific run of a source; 404 if the id does not exist or belongs to another source."""
     doc = None
     if ObjectId.is_valid(run_id):
         doc = await db[ETL_RUNS].find_one({"_id": ObjectId(run_id), "source": source})
@@ -69,7 +69,7 @@ async def get_run(db: AsyncDatabase, source: EtlSource, run_id: str) -> EtlRun:
 async def list_runs(
     db: AsyncDatabase, source: EtlSource, params: PageParams, status: EtlStatus | None = None
 ) -> tuple[list[EtlRun], int]:
-    """Pàgina de l'historial d'una font (de la més recent a la més antiga) i el total."""
+    """Page of a source's history (from newest to oldest) and the total."""
     query: dict[str, Any] = {"source": source}
     if status is not None:
         query["status"] = status
@@ -84,8 +84,8 @@ async def list_runs(
 
 
 async def source_status(db: AsyncDatabase, source: EtlSource, now: datetime | None = None) -> SourceStatus:
-    """Estat d'una font: `failing` si l'última execució acabada ha fallat, `stale` si les dades superen
-    2× l'interval del seu cron, `no_data` si mai ha anat bé; `degraded` si no és `ok`."""
+    """State of a source: `failing` if the last finished run failed, `stale` if the data is older than
+    2× its cron interval, `no_data` if it never succeeded; `degraded` if it is not `ok`."""
     now = now or datetime.now(UTC)
     last_success = await get_last_run(db, source, status="success")
     last_failed = await get_last_run(db, source, status="failed")
@@ -118,5 +118,5 @@ async def source_status(db: AsyncDatabase, source: EtlSource, now: datetime | No
 
 
 async def all_sources_status(db: AsyncDatabase) -> dict[EtlSource, SourceStatus]:
-    """Estat de totes les fonts registrades."""
+    """State of all the registered sources."""
     return {source: await source_status(db, source) for source in ETLS}

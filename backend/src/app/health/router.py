@@ -1,4 +1,4 @@
-"""GET /health: BD + cada font externa (last_success, last_error, edat de les dades)."""
+"""GET /health: DB + each external source (last_success, last_error, age of the data)."""
 from fastapi import APIRouter, Depends, Response, status
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -18,7 +18,7 @@ router = APIRouter(tags=["health"])
     ),
 )
 async def health(response: Response, db: AsyncDatabase = Depends(get_db)) -> HealthReport:
-    """Estat de la BD i de les fonts externes."""
+    """State of the DB and of the external sources."""
     report = await build_report(db)
     if report.status == "down":
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
