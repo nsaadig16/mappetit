@@ -1,4 +1,4 @@
-"""BaseETL: extract -> transform -> load, crea i actualitza etl_runs (fetched, stored, errors)."""
+"""BaseETL: extract -> transform -> load, creates and updates etl_runs (fetched, stored, errors)."""
 import hashlib
 import json
 from abc import ABC, abstractmethod
@@ -19,13 +19,13 @@ from app.ingestion.models import ETL_RUNS, EtlRun, EtlSource, EtlStatus, EtlTrig
 
 logger = structlog.get_logger(__name__)
 
-# Camps que gestiona upsert_documents(); no formen part del contingut ni del content_hash
+# Fields managed by upsert_documents(); they are not part of the content nor of the content_hash
 CONTROL_FIELDS = {"content_hash", "first_seen_at", "updated_at", "last_seen_at"}
 MAX_ERROR_LENGTH = 500
 
 
 class EtlAlreadyRunningError(Exception):
-    """Ja hi ha una execució en curs per a aquesta font (l'endpoint ho tradueix a 409)."""
+    """There is already a run in progress for this source (the endpoint turns it into a 409)."""
 
     def __init__(self, source: str) -> None:
         super().__init__(f"an ETL run for '{source}' is already in progress")
@@ -33,19 +33,19 @@ class EtlAlreadyRunningError(Exception):
 
 
 def utcnow() -> datetime:
-    """Data i hora actuals en UTC (amb zona horària, com les retorna el client de MongoDB)."""
+    """Current date and time in UTC (timezone-aware, as the MongoDB client returns them)."""
     return datetime.now(UTC)
 
 
 def content_hash(document: dict[str, Any]) -> str:
-    """SHA-256 del contingut d'un document (sense els camps de control), estable entre execucions."""
+    """SHA-256 of the content of a document (without the control fields), stable across runs."""
     content = {k: v for k, v in document.items() if k not in CONTROL_FIELDS}
     payload = json.dumps(content, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
 def to_document(item: BaseModel | dict[str, Any]) -> dict[str, Any]:
-    """Converteix un model (Country, Meal...) en document de MongoDB amb `_id` i sense camps de control."""
+    """Turns a model (Country, Meal...) into a MongoDB document with `_id` and without control fields."""
     if isinstance(item, BaseModel):
         return item.model_dump(by_alias=True, exclude=CONTROL_FIELDS)
     return {k: v for k, v in item.items() if k not in CONTROL_FIELDS}
@@ -54,8 +54,8 @@ def to_document(item: BaseModel | dict[str, Any]) -> dict[str, Any]:
 async def upsert_documents(
     collection: AsyncCollection, items: Iterable[BaseModel | dict[str, Any]], now: datetime
 ) -> int:
-    """Upsert idempotent per `_id`; només escriu els documents nous o canviats. Retorna quants n'ha escrit."""
-    # Un mateix _id dues vegades al lot: es queda l'última versió
+    """Idempotent upsert by `_id`; only writes new or changed documents. Returns how many it wrote."""
+    # The same _id twice in the batch: the last version wins
     docs = {doc["_id"]: doc for doc in map(to_document, items)}
     if not docs:
         return 0
@@ -83,74 +83,74 @@ async def upsert_documents(
     if operations:
         await collection.bulk_write(operations, ordered=False)
 
-    # Tots els vistos en aquesta execució, hagin canviat o no
+    # All the ones seen in this run, whether they changed or not
     await collection.update_many({"_id": {"$in": ids}}, {"$set": {"last_seen_at": now}})
     return len(operations)
 
 
 def _describe(exc: BaseException) -> str:
-    """Missatge d'error curt per desar a etl_runs (mai inclou capçaleres ni claus)."""
+    """Short error message to store in etl_runs (never includes headers or keys)."""
     message = str(exc) or type(exc).__name__
     return message[:MAX_ERROR_LENGTH]
 
 
 class BaseETL(ABC):
-    """Esquelet comú dels ETL. Cada font implementa extract() i transform(); la base registra l'execució.
+    """Common skeleton of the ETLs. Each source implements extract() and transform(); the base records the run.
 
-    Ús des del scheduler: `await MealDbETL().run("scheduled")`.
-    Ús des de `POST /etl/{source}/run`: `run_id = await etl.start("manual")` (retorna l'id de seguida)
-    i després `background_tasks.add_task(etl.execute, run_id)`.
+    Usage from the scheduler: `await MealDbETL().run("scheduled")`.
+    Usage from `POST /etl/{source}/run`: `run_id = await etl.start("manual")` (returns the id at once)
+    and then `background_tasks.add_task(etl.execute, run_id)`.
     """
 
     source: ClassVar[EtlSource]
     collection: ClassVar[str]
 
-    # Fonts amb una execució en curs dins d'aquest procés (evita dues execucions simultànies)
+    # Sources with a run in progress within this process (avoids two simultaneous runs)
     _running: ClassVar[set[str]] = set()
 
     def __init__(self, db: AsyncDatabase | None = None) -> None:
         self.db = db if db is not None else get_db()
 
-    # --- A implementar per cada font -------------------------------------------------------
+    # --- To be implemented by each source ------------------------------------------------------
 
     @abstractmethod
     def extract(self) -> AsyncIterator[list[dict[str, Any]]]:
-        """Generador asíncron de lots de registres crus (una pàgina, una lletra...)."""
+        """Async generator of batches of raw records (a page, a letter...)."""
 
     @abstractmethod
     def transform(self, raw: dict[str, Any]) -> BaseModel | dict[str, Any] | None:
-        """Normalitza un registre cru; retorna el document (amb `_id`) o None per descartar-lo."""
+        """Normalizes a raw record; returns the document (with `_id`) or None to drop it."""
 
     async def load(self, items: list[BaseModel | dict[str, Any]], now: datetime) -> int:
-        """Desa un lot a la col·lecció de la font; retorna quants documents s'han escrit."""
+        """Stores a batch in the source's collection; returns how many documents were written."""
         return await upsert_documents(self.db[self.collection], items, now)
 
     def describe(self, raw: dict[str, Any]) -> str | None:
-        """Identificador llegible d'un registre cru per als logs (p. ex. el nom); None si no se'n sap cap."""
+        """Readable identifier of a raw record for the logs (e.g. the name); None if none is known."""
         return None
 
     async def after_load(self, run_id: str) -> None:
-        """Pas opcional quan tots els lots s'han carregat (p. ex. mapeig d'àrees o precomputació)."""
+        """Optional step once all the batches are loaded (e.g. area mapping or precomputation)."""
 
-    # --- Execució ----------------------------------------------------------------------------
+    # --- Run --------------------------------------------------------------------------------------
 
     def _safe_describe(self, raw: Any) -> str | None:
-        """`describe()` sense que un registre estrany pugui fer fallar el log."""
+        """`describe()` without letting an odd record make the log fail."""
         try:
             return self.describe(raw) if isinstance(raw, dict) else None
-        except (KeyError, TypeError, ValueError, AttributeError):  # Només és per al log
+        except (KeyError, TypeError, ValueError, AttributeError):  # Only for the log
             return None
 
     @classmethod
     def is_running(cls) -> bool:
-        """Indica si aquesta font té una execució en curs."""
+        """Whether this source has a run in progress."""
         return cls.source in BaseETL._running
 
     async def start(self, trigger: EtlTrigger = "manual") -> str:
-        """Crea el registre a etl_runs amb estat `running` i retorna el run_id (no executa res encara)."""
+        """Creates the etl_runs record with status `running` and returns the run_id (does not run anything yet)."""
         if self.is_running():
             raise EtlAlreadyRunningError(self.source)
-        # Sense cap await entre la comprovació i l'alta: atòmic dins del bucle d'esdeveniments
+        # No await between the check and the insert: atomic within the event loop
         BaseETL._running.add(self.source)
         try:
             run = EtlRun(source=self.source, trigger=trigger, started_at=utcnow())
@@ -163,7 +163,7 @@ class BaseETL(ABC):
         return str(result.inserted_id)
 
     async def execute(self, run_id: str) -> EtlRun:
-        """Executa extract -> transform -> load i actualitza etl_runs. Mai propaga cap excepció."""
+        """Runs extract -> transform -> load and updates etl_runs. Never propagates any exception."""
         oid = ObjectId(run_id)
         runs = self.db[ETL_RUNS]
         fetched = stored = skipped = 0
@@ -181,20 +181,20 @@ class BaseETL(ABC):
                     try:
                         item = self.transform(raw)
                     except (ValueError, KeyError, TypeError) as exc:
-                        # ValidationError de Pydantic és un ValueError: registre invàlid, es descarta
+                        # Pydantic's ValidationError is a ValueError: invalid record, it is dropped
                         skipped += 1
                         log.warning("etl_record_skipped", error=_describe(exc), record=self._safe_describe(raw))
                         continue
                     if item is not None:
                         items.append(item)
                 stored += await self.load(items, now)
-                # Progrés visible al dashboard d'admin mentre l'ETL s'executa
+                # Progress visible in the admin dashboard while the ETL runs
                 await runs.update_one(
                     {"_id": oid},
                     {"$set": {"fetched": fetched, "stored": stored, "skipped": skipped}},
                 )
             await self.after_load(run_id)
-        except Exception as exc:  # Un ETL que falla mai tomba l'API
+        except Exception as exc:  # A failing ETL never brings the API down
             status, error = "failed", _describe(exc)
             log.exception("etl_failed", error=error)
 
@@ -209,7 +209,7 @@ class BaseETL(ABC):
         }
         try:
             await runs.update_one({"_id": oid}, {"$set": update})
-        except (PyMongoError, OSError) as exc:  # BD caiguda: només es pot loguejar
+        except (PyMongoError, OSError) as exc:  # DB down: it can only be logged
             log.error("etl_run_not_saved", error=_describe(exc))
         finally:
             BaseETL._running.discard(self.source)
@@ -224,7 +224,7 @@ class BaseETL(ABC):
         )
         run = await self.db[ETL_RUNS].find_one({"_id": oid})
         if run is None:
-            # La BD no ha respost: es retorna el que se sap
+            # The DB did not respond: return what is known
             return EtlRun(
                 _id=run_id, source=self.source, started_at=now, **update  # type: ignore[arg-type]
             )
@@ -232,7 +232,7 @@ class BaseETL(ABC):
         return EtlRun.model_validate(run)
 
     async def run(self, trigger: EtlTrigger = "scheduled") -> EtlRun | None:
-        """Crea el registre i executa l'ETL de cop (scheduler). Retorna None si ja n'hi havia un en curs."""
+        """Creates the record and runs the ETL straight away (scheduler). Returns None if one was already in progress."""
         try:
             run_id = await self.start(trigger)
         except EtlAlreadyRunningError:
@@ -241,13 +241,13 @@ class BaseETL(ABC):
         return await self.execute(run_id)
 
 
-# --- Consultes d'etl_runs (per a /etl/{source}/results, /history i /health) ------------------
+# --- etl_runs queries (for /etl/{source}/results, /history and /health) ----------------------
 
 
 async def get_last_run(
     db: AsyncDatabase, source: EtlSource, status: EtlStatus | None = None
 ) -> EtlRun | None:
-    """Última execució d'una font (opcionalment, només amb un estat concret)."""
+    """Last run of a source (optionally, only with a given status)."""
     query: dict[str, Any] = {"source": source}
     if status is not None:
         query["status"] = status
@@ -259,7 +259,7 @@ async def get_last_run(
 
 
 async def mark_interrupted_runs(db: AsyncDatabase) -> int:
-    """En arrencar, marca com a fallades les execucions que van quedar `running` (l'API es va aturar)."""
+    """At startup, marks as failed the runs left `running` (the API was stopped)."""
     result = await db[ETL_RUNS].update_many(
         {"status": "running"},
         {"$set": {"status": "failed", "finished_at": utcnow(), "error": "interrupted: API restarted"}},

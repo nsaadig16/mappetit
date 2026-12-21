@@ -1,0 +1,47 @@
+flowchart TB
+    user(["User / Admin<br/>browser"])
+
+    subgraph ext["External public APIs"]
+        mealdb["TheMealDB v1<br/>test key 1"]
+        rc["REST Countries v5<br/>Bearer key · 1,000 req/month"]
+    end
+
+    subgraph compose["Docker Compose (make up)"]
+        direction TB
+        fe["frontend · nginx :8080<br/>React + Vite build<br/>/api → backend"]
+
+        subgraph be["backend · FastAPI (1 uvicorn process) :8000"]
+            direction LR
+            mw["Middleware<br/>X-Request-ID · JSON logs · request_log · CORS"]
+            routers["Routers<br/>auth · users · analytics · recipes<br/>etl · admin · health"]
+            disl["DISL<br/>APScheduler · BaseETL · 2 ETLs<br/>area → country mapping"]
+            http["http_client<br/>timeout · retries with backoff<br/>rate limiter (1 req/s TheMealDB)"]
+            mw --> routers
+            routers -->|"POST /etl/{source}/run → 202"| disl
+            disl --> http
+        end
+
+        redis[("Redis<br/>similarity cache")]
+
+        subgraph rs["MongoDB replica set rs0"]
+            direction LR
+            m1[("mongo1<br/>primary (priority 2)")]
+            m2[("mongo2<br/>secondary")]
+            m3[("mongo3<br/>secondary")]
+            m1 -.->|replication| m2
+            m1 -.->|replication| m3
+        end
+    end
+
+    user -->|HTTP :8080| fe
+    fe -->|"HTTP + JSON · JWT"| mw
+    routers -->|"AsyncMongoClient<br/>w=majority · readConcern majority"| m1
+    disl -->|idempotent upserts| m1
+    routers --> redis
+    http ==>|"HTTPS (egress network only)"| mealdb
+    http ==>|"HTTPS (egress network only)"| rc
+
+    classDef internal fill:#eef6ee,stroke:#3b7a3b;
+    classDef egress fill:#fff4e0,stroke:#b8860b;
+    class m1,m2,m3,redis internal;
+    class mealdb,rc egress;

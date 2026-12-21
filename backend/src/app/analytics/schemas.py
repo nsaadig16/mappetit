@@ -1,4 +1,4 @@
-"""Esquemes de les respostes analítiques (camp `data` de l'embolcall) i valors permesos dels paràmetres."""
+"""Schemas of the analytics responses (`data` field of the envelope) and allowed parameter values."""
 from datetime import date, datetime
 from typing import Literal
 
@@ -13,7 +13,7 @@ CorrelationY = Literal["recipes", "ingredients", "recipes_per_million"]
 
 
 class CountryRef(BaseModel):
-    """País identificat pel codi ISO alpha-3 i el nom comú."""
+    """Country identified by its ISO alpha-3 code and common name."""
 
     cca3: str
     name: str
@@ -23,7 +23,7 @@ class CountryRef(BaseModel):
 
 
 class CoverageSummary(BaseModel):
-    """Cobertura global: quantes receptes es poden atribuir a un país i quants països en tenen."""
+    """Global coverage: how many recipes can be attributed to a country and how many countries have any."""
 
     total_recipes: int = Field(description="Recipes stored (all areas)")
     mapped_recipes: int = Field(description="Recipes whose area is mapped to at least one country")
@@ -34,7 +34,7 @@ class CoverageSummary(BaseModel):
 
 
 class CoverageCountry(BaseModel):
-    """Receptes d'un país i receptes per milió d'habitants."""
+    """Recipes of a country and recipes per million inhabitants."""
 
     cca3: str
     name: str
@@ -46,7 +46,7 @@ class CoverageCountry(BaseModel):
 
 
 class CoverageRegion(BaseModel):
-    """Receptes d'una regió (sense comptar dues vegades una recepta) i població total."""
+    """Recipes of a region (without counting a recipe twice) and total population."""
 
     region: str
     countries: int
@@ -57,7 +57,7 @@ class CoverageRegion(BaseModel):
 
 
 class CoverageData(BaseModel):
-    """`data` de /analytics/coverage."""
+    """`data` of /analytics/coverage."""
 
     summary: CoverageSummary
     items: list[CoverageCountry | CoverageRegion]
@@ -67,7 +67,7 @@ class CoverageData(BaseModel):
 
 
 class IngredientRank(BaseModel):
-    """Posició d'un ingredient: en quantes receptes surt i quina proporció representen."""
+    """Rank of an ingredient: in how many recipes it appears and what share they represent."""
 
     rank: int
     ingredient: str
@@ -76,7 +76,7 @@ class IngredientRank(BaseModel):
 
 
 class TopIngredientsData(BaseModel):
-    """`data` de /analytics/ingredients/top."""
+    """`data` of /analytics/ingredients/top."""
 
     recipes: int = Field(description="Recipes matching the filters")
     distinct_ingredients: int
@@ -87,7 +87,7 @@ class TopIngredientsData(BaseModel):
 
 
 class CategoryCount(BaseModel):
-    """Receptes d'una categoria."""
+    """Recipes of a category."""
 
     category: str
     recipes: int
@@ -95,7 +95,7 @@ class CategoryCount(BaseModel):
 
 
 class CategoriesData(BaseModel):
-    """`data` de /analytics/catalog/categories."""
+    """`data` of /analytics/catalog/categories."""
 
     recipes: int
     items: list[CategoryCount]
@@ -105,7 +105,7 @@ class CategoriesData(BaseModel):
 
 
 class GrowthPoint(BaseModel):
-    """Un període de la sèrie: receptes noves i total acumulat (None = encara no s'ingeria)."""
+    """One period of the series: new recipes and cumulative total (None = not ingesting yet)."""
 
     period_start: date
     new_recipes: int | None
@@ -113,7 +113,7 @@ class GrowthPoint(BaseModel):
 
 
 class GrowthData(BaseModel):
-    """`data` de /analytics/catalog/growth."""
+    """`data` of /analytics/catalog/growth."""
 
     granularity: Granularity
     first_ingestion: datetime | None = Field(description="first_seen_at of the oldest recipe")
@@ -125,7 +125,7 @@ class GrowthData(BaseModel):
 
 
 class Cuisine(BaseModel):
-    """Una cuina (àrea de TheMealDB) de la matriu."""
+    """A cuisine (TheMealDB area) of the matrix."""
 
     area: str
     recipes: int
@@ -133,7 +133,7 @@ class Cuisine(BaseModel):
 
 
 class CuisinePair(BaseModel):
-    """Similitud de Jaccard entre dues cuines."""
+    """Jaccard similarity between two cuisines."""
 
     a: str
     b: str
@@ -142,7 +142,7 @@ class CuisinePair(BaseModel):
 
 
 class SimilarityData(BaseModel):
-    """`data` de /analytics/similarity: `matrix[i][j]` és el Jaccard entre `areas[i]` i `areas[j]`."""
+    """`data` of /analytics/similarity: `matrix[i][j]` is the Jaccard between `areas[i]` and `areas[j]`."""
 
     areas: list[Cuisine]
     matrix: list[list[float]]
@@ -153,7 +153,7 @@ class SimilarityData(BaseModel):
 
 
 class PairGroup(BaseModel):
-    """Estadístics del Jaccard d'un grup de parelles de països."""
+    """Jaccard statistics of a group of country pairs."""
 
     pairs: int
     mean_jaccard: float | None
@@ -161,7 +161,7 @@ class PairGroup(BaseModel):
 
 
 class NeighboursSummary(BaseModel):
-    """Comparació veïns / no veïns."""
+    """Neighbours / non-neighbours comparison."""
 
     countries: int = Field(description="Countries with at least min_recipes recipes")
     neighbours: PairGroup
@@ -172,7 +172,7 @@ class NeighboursSummary(BaseModel):
 
 
 class CountryPair(BaseModel):
-    """Similitud entre dos països veïns."""
+    """Similarity between two neighbouring countries."""
 
     a: CountryRef
     b: CountryRef
@@ -181,7 +181,7 @@ class CountryPair(BaseModel):
 
 
 class NeighboursData(BaseModel):
-    """`data` de /analytics/neighbours; `items` són les parelles de veïns, de més a menys similars."""
+    """`data` of /analytics/neighbours; `items` are the neighbour pairs, from most to least similar."""
 
     summary: NeighboursSummary
     items: list[CountryPair]
@@ -191,7 +191,7 @@ class NeighboursData(BaseModel):
 
 
 class CorrelationPoint(BaseModel):
-    """Un país del núvol de punts amb els seus valors i rangs."""
+    """A country of the scatter plot with its values and ranks."""
 
     cca3: str
     name: str
@@ -203,7 +203,7 @@ class CorrelationPoint(BaseModel):
 
 
 class CorrelationData(BaseModel):
-    """`data` de /analytics/correlation."""
+    """`data` of /analytics/correlation."""
 
     x: CorrelationX
     y: CorrelationY
@@ -219,7 +219,7 @@ class CorrelationData(BaseModel):
 
 
 class SeafoodGroup(BaseModel):
-    """Receptes de peix o marisc d'un grup de països (sense litoral o amb costa)."""
+    """Fish or seafood recipes of a group of countries (landlocked or coastal)."""
 
     countries: int
     countries_with_recipes: int
@@ -229,7 +229,7 @@ class SeafoodGroup(BaseModel):
 
 
 class SeafoodSummary(BaseModel):
-    """Comparació entre els dos grups."""
+    """Comparison between the two groups."""
 
     landlocked: SeafoodGroup
     coastal: SeafoodGroup
@@ -239,7 +239,7 @@ class SeafoodSummary(BaseModel):
 
 
 class SeafoodCountry(BaseModel):
-    """Proporció de receptes de peix o marisc d'un país."""
+    """Share of fish or seafood recipes of a country."""
 
     cca3: str
     name: str
@@ -251,7 +251,7 @@ class SeafoodCountry(BaseModel):
 
 
 class LandlockedSeafoodData(BaseModel):
-    """`data` de /analytics/landlocked-seafood."""
+    """`data` of /analytics/landlocked-seafood."""
 
     summary: SeafoodSummary
     items: list[SeafoodCountry]

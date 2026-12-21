@@ -1,4 +1,4 @@
-"""/health amb una font fallant."""
+"""/health with a failing source."""
 from datetime import UTC, datetime, timedelta
 
 from app.database import db
@@ -6,7 +6,7 @@ from app.ingestion.models import ETL_RUNS
 
 
 def insert_run(client, source: str, status: str, finished_ago: timedelta, error: str | None = None) -> None:
-    """Afegeix una execució acabada directament a `etl_runs`."""
+    """Adds a finished run directly to `etl_runs`."""
     finished = datetime.now(UTC) - finished_ago
     client.portal.call(
         db[ETL_RUNS].insert_one,
@@ -16,7 +16,7 @@ def insert_run(client, source: str, status: str, finished_ago: timedelta, error:
 
 
 def test_health_without_data_is_degraded(client) -> None:
-    """Amb la BD buida respon 200; les fonts surten com a `no_data` i l'estat general `degraded`."""
+    """With an empty DB it responds 200; the sources appear as `no_data` and the overall state `degraded`."""
     response = client.get("/health")
     assert response.status_code == 200
     body = response.json()
@@ -26,7 +26,7 @@ def test_health_without_data_is_degraded(client) -> None:
 
 
 def test_health_reports_failing_source_and_age(client) -> None:
-    """Una font amb l'última execució fallada surt `failing` amb l'error; l'altra `ok` amb l'edat de les dades."""
+    """A source whose last run failed appears `failing` with the error; the other `ok` with the data age."""
     insert_run(client, "mealdb", "success", timedelta(hours=2))
     insert_run(client, "countries", "success", timedelta(hours=5))
     insert_run(client, "countries", "failed", timedelta(hours=1), error="countries: network error: ConnectError")
@@ -39,11 +39,11 @@ def test_health_reports_failing_source_and_age(client) -> None:
     assert 1.9 < mealdb["age_hours"] < 2.1
     assert countries["status"] == "failing"
     assert countries["last_error"] == "countries: network error: ConnectError"
-    assert countries["last_success"] is not None  # Les dades guardades continuen disponibles
+    assert countries["last_success"] is not None  # The stored data is still available
 
 
 def test_health_stale_data(client) -> None:
-    """Dades de fa més de 2× l'interval del cron (TheMealDB cada 12 h → 24 h) surten `stale`."""
+    """Data older than 2× the cron interval (TheMealDB every 12 h → 24 h) appears `stale`."""
     insert_run(client, "mealdb", "success", timedelta(hours=30))
     insert_run(client, "countries", "success", timedelta(hours=1))
 
@@ -53,7 +53,7 @@ def test_health_stale_data(client) -> None:
 
 
 def test_health_recovers_after_success(client) -> None:
-    """Si després d'una fallada hi ha una execució correcta, la font torna a `ok` (l'error queda com a històric)."""
+    """If a successful run follows a failure, the source goes back to `ok` (the error stays as history)."""
     insert_run(client, "mealdb", "failed", timedelta(hours=3), error="mealdb: timeout: ReadTimeout")
     insert_run(client, "mealdb", "success", timedelta(hours=1))
     insert_run(client, "countries", "success", timedelta(hours=1))

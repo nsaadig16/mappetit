@@ -1,4 +1,4 @@
-"""Endpoints A3 (/etl/{source}/run, /results, /history): 202 amb run_id, només admin, 409 i paginació."""
+"""A3 endpoints (/etl/{source}/run, /results, /history): 202 with run_id, admin only, 409 and pagination."""
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -21,20 +21,20 @@ PAGE = {
 
 
 def auth(client, username: str, password: str) -> dict[str, str]:
-    """Capçalera Authorization amb el token d'accés d'un usuari."""
+    """Authorization header with a user's access token."""
     token = client.post("/auth/login", json={"username": username, "password": password}).json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture
 def admin_headers(client, admin) -> dict[str, str]:
-    """Token de l'admin de test."""
+    """Token of the test admin."""
     return auth(client, **admin)
 
 
 @pytest.fixture(autouse=True)
 def no_wait(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Sense esperes de backoff ni de límit de peticions."""
+    """No backoff or rate-limit waits."""
     monkeypatch.setattr(http_client, "_wait", lambda state: 0)
     monkeypatch.setattr(http_client.RateLimiter, "wait", _no_wait)
 
@@ -44,7 +44,7 @@ async def _no_wait(self) -> None:
 
 
 def insert_run(client, source: str, status: str, minutes_ago: int) -> None:
-    """Afegeix una execució acabada directament a `etl_runs`."""
+    """Adds a finished run directly to `etl_runs`."""
     started = datetime.now(UTC) - timedelta(minutes=minutes_ago)
     client.portal.call(
         db[ETL_RUNS].insert_one,
@@ -54,7 +54,7 @@ def insert_run(client, source: str, status: str, minutes_ago: int) -> None:
 
 
 def wait_finished(client, headers, source: str, run_id: str, timeout: float = 5.0) -> dict:
-    """Consulta l'execució fins que deixa d'estar `running`."""
+    """Polls the run until it is no longer `running`."""
     deadline = time.monotonic() + timeout
     while True:
         run = client.get(f"/etl/{source}/runs/{run_id}", headers=headers).json()
@@ -64,7 +64,7 @@ def wait_finished(client, headers, source: str, run_id: str, timeout: float = 5.
 
 
 def test_etl_endpoints_require_admin(client) -> None:
-    """Sense token 401; amb un usuari normal 403."""
+    """Without a token 401; with a normal user 403."""
     assert client.post("/etl/mealdb/run").status_code == 401
     client.post("/auth/register", json={"username": "bob", "password": "some-pass-123"})
     headers = auth(client, "bob", "some-pass-123")
@@ -73,7 +73,7 @@ def test_etl_endpoints_require_admin(client) -> None:
 
 
 def test_unknown_source_is_400(client, admin_headers) -> None:
-    """Una font que no existeix és un error de validació amb el format únic."""
+    """A source that does not exist is a validation error with the single format."""
     response = client.post("/etl/steam/run", headers=admin_headers)
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
@@ -81,7 +81,7 @@ def test_unknown_source_is_400(client, admin_headers) -> None:
 
 @respx.mock
 def test_run_returns_202_and_runs_in_background(client, admin_headers) -> None:
-    """El POST respon de seguida amb el run_id; l'execució acaba en segon pla i surt a /results."""
+    """The POST responds at once with the run_id; the run finishes in the background and shows up in /results."""
     respx.get(COUNTRIES_URL).respond(200, json=PAGE)
 
     response = client.post("/etl/countries/run", headers=admin_headers)
@@ -95,7 +95,7 @@ def test_run_returns_202_and_runs_in_background(client, admin_headers) -> None:
 
 
 def test_run_while_running_is_409(client, admin_headers) -> None:
-    """Una segona execució de la mateixa font mentre n'hi ha una en curs dona 409."""
+    """A second run of the same source while one is in progress gives 409."""
     BaseETL._running.add("mealdb")
     try:
         response = client.post("/etl/mealdb/run", headers=admin_headers)
@@ -106,14 +106,14 @@ def test_run_while_running_is_409(client, admin_headers) -> None:
 
 
 def test_results_404_without_runs(client, admin_headers) -> None:
-    """Si la font no s'ha executat mai, /results dona 404."""
+    """If the source has never run, /results gives 404."""
     response = client.get("/etl/mealdb/results", headers=admin_headers)
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "NOT_FOUND"
 
 
 def test_history_is_paginated_newest_first_and_filterable(client, admin_headers) -> None:
-    """Historial amb {data, meta}, de més nou a més antic, i filtre per status."""
+    """History with {data, meta}, newest first, and filter by status."""
     for minutes_ago, status in [(30, "success"), (20, "failed"), (10, "success")]:
         insert_run(client, "mealdb", status, minutes_ago)
     insert_run(client, "countries", "success", 5)

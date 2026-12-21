@@ -1,4 +1,4 @@
-"""Funcions pures de càlcul de l'analítica (sense BD): Jaccard, Spearman, proporcions, tests i sèries temporals."""
+"""Pure analytics computation functions (no DB): Jaccard, Spearman, proportions, tests and time series."""
 import math
 import re
 from collections.abc import Hashable, Mapping, Sequence
@@ -14,8 +14,8 @@ Granularity = Literal["day", "week", "month"]
 
 DECIMALS = 4
 
-# Ingredient de peix o marisc (paraula sencera), excepte les salses ("fish sauce", "oyster sauce").
-# Mateixa sintaxi a Python i a MongoDB ($regexMatch, PCRE): es fa servir als dos llocs.
+# Fish or seafood ingredient (whole word), except the sauces ("fish sauce", "oyster sauce").
+# Same syntax in Python and in MongoDB ($regexMatch, PCRE): it is used in both places.
 SEAFOOD_REGEX = (
     r"^(?!.*\bsauce\b).*\b(fish|salmon|tuna|cod|haddock|mackerel|sardines?|anchov(y|ies)|prawns?|shrimps?|"
     r"crabs?|lobsters?|mussels?|clams?|oysters?|scallops?|squid|octopus|calamari|monkfish|tilapia|trout|"
@@ -25,34 +25,34 @@ _SEAFOOD = re.compile(SEAFOOD_REGEX)
 
 
 def is_seafood_ingredient(name: str) -> bool:
-    """Indica si un ingredient normalitzat (minúscules) és peix o marisc."""
+    """Whether a normalized (lowercase) ingredient is fish or seafood."""
     return _SEAFOOD.search(name) is not None
 
 
 def rounded(value: float | None) -> float | None:
-    """Arrodoneix a 4 decimals (None es manté)."""
+    """Rounds to 4 decimals (None is kept)."""
     return None if value is None else round(value, DECIMALS)
 
 
 def jaccard(a: set[str], b: set[str]) -> float:
-    """Índex de Jaccard |A ∩ B| / |A ∪ B| (0 si tots dos conjunts són buits)."""
+    """Jaccard index |A ∩ B| / |A ∪ B| (0 if both sets are empty)."""
     union = a | b
     return len(a & b) / len(union) if union else 0.0
 
 
 def pairwise_jaccard[K: Hashable](sets: Mapping[K, set[str]]) -> list[tuple[K, K, float, int]]:
-    """Jaccard de cada parella (sense repetir ni comparar amb si mateix): `(a, b, jaccard, ingredients compartits)`."""
+    """Jaccard of each pair (without repeats or self-comparison): `(a, b, jaccard, shared ingredients)`."""
     keys = sorted(sets)  # type: ignore[type-var]
     return [(a, b, jaccard(sets[a], sets[b]), len(sets[a] & sets[b])) for a, b in combinations(keys, 2)]
 
 
 def similarity_matrix(labels: Sequence[str], sets: Mapping[str, set[str]]) -> list[list[float]]:
-    """Matriu simètrica de Jaccard en l'ordre de `labels` (diagonal = 1 si el conjunt no és buit)."""
+    """Symmetric Jaccard matrix in the order of `labels` (diagonal = 1 if the set is not empty)."""
     return [[rounded(jaccard(sets[a], sets[b])) for b in labels] for a in labels]  # type: ignore[misc]
 
 
 def average_ranks(values: Sequence[float]) -> list[float]:
-    """Rangs (1..n) amb empats resolts amb la mitjana dels rangs que ocupen, com fa Spearman."""
+    """Ranks (1..n) with ties resolved as the mean of the ranks they occupy, as Spearman does."""
     order = sorted(range(len(values)), key=lambda i: values[i])
     ranks = [0.0] * len(values)
     i = 0
@@ -67,7 +67,7 @@ def average_ranks(values: Sequence[float]) -> list[float]:
 
 
 def pearson(x: Sequence[float], y: Sequence[float]) -> float | None:
-    """Coeficient de correlació de Pearson; None si alguna de les variables és constant."""
+    """Pearson correlation coefficient; None if either variable is constant."""
     mx, my = fmean(x), fmean(y)
     sxy = sum((a - mx) * (b - my) for a, b in zip(x, y, strict=True))
     sxx = sum((a - mx) ** 2 for a in x)
@@ -79,7 +79,7 @@ def pearson(x: Sequence[float], y: Sequence[float]) -> float | None:
 
 @dataclass(frozen=True)
 class Correlation:
-    """Resultat d'una correlació: coeficient, p-valor (bilateral) i nombre d'observacions."""
+    """Result of a correlation: coefficient, p-value (two-sided) and number of observations."""
 
     rho: float | None
     p_value: float | None
@@ -87,9 +87,9 @@ class Correlation:
 
 
 def spearman(x: Sequence[float], y: Sequence[float]) -> Correlation:
-    """Correlació de rangs de Spearman: Pearson sobre els rangs; p-valor amb l'aproximació t de Student (n-2 g.l.).
+    """Spearman rank correlation: Pearson on the ranks; p-value with Student's t approximation (n-2 d.f.).
 
-    Retorna `rho = None` si hi ha menys de 3 observacions o alguna variable és constant.
+    Returns `rho = None` if there are fewer than 3 observations or a variable is constant.
     """
     if len(x) != len(y):
         raise ValueError("x and y must have the same length")
@@ -107,7 +107,7 @@ def spearman(x: Sequence[float], y: Sequence[float]) -> Correlation:
 
 
 def strength(rho: float | None) -> str | None:
-    """Etiqueta de la intensitat d'una correlació segons |rho| (convenció de Cohen)."""
+    """Label of the strength of a correlation by |rho| (Cohen's convention)."""
     if rho is None:
         return None
     r = abs(rho)
@@ -121,24 +121,24 @@ def strength(rho: float | None) -> str | None:
 
 
 def share(part: int, total: int) -> float | None:
-    """Proporció `part / total` (None si el total és 0)."""
+    """Proportion `part / total` (None if the total is 0)."""
     return rounded(part / total) if total else None
 
 
 def per_million(count: int, population: int | None) -> float | None:
-    """`count` per milió d'habitants (None si no se'n coneix la població)."""
+    """`count` per million inhabitants (None if the population is unknown)."""
     return rounded(count / population * 1_000_000) if population else None
 
 
 def summary(values: Sequence[float]) -> dict[str, float | int | None]:
-    """Nombre d'observacions, mitjana i mediana (None si no n'hi ha cap)."""
+    """Number of observations, mean and median (None if there are none)."""
     if not values:
         return {"count": 0, "mean": None, "median": None}
     return {"count": len(values), "mean": rounded(fmean(values)), "median": rounded(median(values))}
 
 
 def two_proportion_p_value(success_a: int, total_a: int, success_b: int, total_b: int) -> float | None:
-    """P-valor bilateral del test z de dues proporcions (pooled). None si no es pot calcular."""
+    """Two-sided p-value of the two-proportion z-test (pooled). None if it cannot be computed."""
     if total_a == 0 or total_b == 0:
         return None
     pooled = (success_a + success_b) / (total_a + total_b)
@@ -150,17 +150,17 @@ def two_proportion_p_value(success_a: int, total_a: int, success_b: int, total_b
 
 
 def mann_whitney_greater_p(a: Sequence[float], b: Sequence[float]) -> float | None:
-    """P-valor de Mann-Whitney U unilateral: els valors de `a` tendeixen a ser més grans que els de `b`."""
+    """One-sided Mann-Whitney U p-value: the values of `a` tend to be larger than those of `b`."""
     if not a or not b:
         return None
     return float(scipy_stats.mannwhitneyu(a, b, alternative="greater").pvalue)
 
 
-# --- Sèries temporals ------------------------------------------------------------------------
+# --- Time series ------------------------------------------------------------------------------
 
 
 def truncate(day: date, unit: Granularity) -> date:
-    """Inici del període (dia, setmana començant en dilluns, mes) que conté `day`."""
+    """Start of the period (day, week starting on Monday, month) that contains `day`."""
     if unit == "week":
         return day - timedelta(days=day.weekday())
     if unit == "month":
@@ -169,7 +169,7 @@ def truncate(day: date, unit: Granularity) -> date:
 
 
 def next_period(start: date, unit: Granularity) -> date:
-    """Inici del període següent."""
+    """Start of the next period."""
     if unit == "week":
         return start + timedelta(days=7)
     if unit == "month":
@@ -178,7 +178,7 @@ def next_period(start: date, unit: Granularity) -> date:
 
 
 def periods(start: date, end: date, unit: Granularity) -> list[date]:
-    """Inicis de tots els períodes entre `start` i `end` (inclosos), també els que no tenen dades."""
+    """Starts of all the periods between `start` and `end` (inclusive), also those without data."""
     result, current = [], truncate(start, unit)
     while current <= end:
         result.append(current)
@@ -193,10 +193,10 @@ def align_series(
     first_data: date | None,
     unit: Granularity,
 ) -> list[tuple[date, int | None, int | None]]:
-    """Alinea els recomptes a tots els períodes: `(inici, nous, acumulat)`.
+    """Aligns the counts to all the periods: `(start, new, cumulative)`.
 
-    Els períodes sense registres valen 0; els que acaben abans de la primera dada (`first_data`)
-    valen None perquè aleshores encara no s'ingeria res (període incomplet, no "zero receptes").
+    Periods without records are 0; those that end before the first data point (`first_data`)
+    are None because nothing was being ingested then (incomplete period, not "zero recipes").
     """
     result: list[tuple[date, int | None, int | None]] = []
     cumulative = baseline

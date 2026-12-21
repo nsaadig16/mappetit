@@ -21,7 +21,7 @@ router = APIRouter(prefix="/etl", tags=["etl"], dependencies=[Depends(require_ad
     ),
 )
 async def run_etl(source: EtlSource, db: AsyncDatabase = Depends(get_db)) -> EtlRunAccepted:
-    """Llança una execució manual de l'ETL d'una font."""
+    """Launches a manual run of a source's ETL."""
     run_id = await service.start_run(db, source)
     return EtlRunAccepted(run_id=run_id, source=source, status_url=f"/etl/{source}/runs/{run_id}")
 
@@ -35,7 +35,7 @@ async def run_etl(source: EtlSource, db: AsyncDatabase = Depends(get_db)) -> Etl
     ),
 )
 async def last_result(source: EtlSource, db: AsyncDatabase = Depends(get_db)) -> EtlRunOut:
-    """Resultat de l'última execució d'una font."""
+    """Result of the last run of a source."""
     return EtlRunOut.from_run(await service.get_latest_run(db, source))
 
 
@@ -49,7 +49,7 @@ async def history(
     params: PageParams = Depends(),
     db: AsyncDatabase = Depends(get_db),
 ) -> Page[EtlRunOut]:
-    """Historial paginat de les execucions d'una font."""
+    """Paginated history of the runs of a source."""
     runs, total = await service.list_runs(db, source, params, run_status)
     return Page[EtlRunOut].build([EtlRunOut.from_run(r) for r in runs], total, params)
 
@@ -59,5 +59,5 @@ async def history(
     description="One run by its `run_id` (the one returned by `POST /etl/{source}/run`), to follow it. Admin only.",
 )
 async def get_run(source: EtlSource, run_id: str, db: AsyncDatabase = Depends(get_db)) -> EtlRunOut:
-    """Estat d'una execució concreta."""
+    """State of a specific run."""
     return EtlRunOut.from_run(await service.get_run(db, source, run_id))

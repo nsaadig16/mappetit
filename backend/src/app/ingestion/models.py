@@ -1,11 +1,11 @@
-"""Col·leccions countries, meals, area_country_map i etl_runs (documents i índexs)."""
+"""countries, meals, area_country_map and etl_runs collections (documents and indexes)."""
 from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo import ASCENDING, DESCENDING, IndexModel
 
-# Noms de les col·leccions (un sol lloc per no escriure'ls a mà)
+# Collection names (a single place so they are not typed by hand)
 COUNTRIES = "countries"
 MEALS = "meals"
 AREA_COUNTRY_MAP = "area_country_map"
@@ -18,13 +18,13 @@ MappingMethod = Literal["demonym", "name", "manual"]
 
 
 class Document(BaseModel):
-    """Base dels documents: permet construir-los amb `_id` o amb el nom del camp."""
+    """Base of the documents: allows building them with `_id` or with the field name."""
 
     model_config = ConfigDict(populate_by_name=True)
 
 
 class Country(Document):
-    """País de REST Countries; `_id` és el codi ISO cca3."""
+    """REST Countries country; `_id` is the ISO cca3 code."""
 
     cca3: str = Field(alias="_id", min_length=3, max_length=3)
     name_common: str
@@ -39,7 +39,7 @@ class Country(Document):
     capital: str | None = None
     languages: dict[str, str] | None = None
 
-    # Camps de control: els omple BaseETL (upsert_documents), no la font
+    # Control fields: filled by BaseETL (upsert_documents), not by the source
     content_hash: str | None = None
     first_seen_at: datetime | None = None
     updated_at: datetime | None = None
@@ -47,14 +47,14 @@ class Country(Document):
 
 
 class MealIngredient(BaseModel):
-    """Ingredient normalitzat (minúscules, sense espais sobrants) incrustat a la recepta."""
+    """Normalized ingredient (lowercase, no extra spaces) embedded in the recipe."""
 
     name: str
     measure: str | None = None
 
 
 class Meal(Document):
-    """Recepta de TheMealDB (només els camps rellevants); `_id` és l'idMeal de la font."""
+    """TheMealDB recipe (only the relevant fields); `_id` is the source's idMeal."""
 
     id: int = Field(alias="_id")
     name: str
@@ -67,18 +67,18 @@ class Meal(Document):
     youtube_url: str | None = None
     source_url: str | None = None
 
-    # Camps de control: els omple BaseETL (upsert_documents), no la font
+    # Control fields: filled by BaseETL (upsert_documents), not by the source
     content_hash: str | None = None
-    # first_seen_at només s'omple en inserir ($setOnInsert, base de /analytics/catalog/growth)
+    # first_seen_at is only set on insert ($setOnInsert, base of /analytics/catalog/growth)
     first_seen_at: datetime | None = None
-    # updated_at només canvia si el contingut (content_hash) ha canviat
+    # updated_at only changes if the content (content_hash) has changed
     updated_at: datetime | None = None
-    # last_seen_at s'actualitza a cada execució de l'ETL
+    # last_seen_at is updated on every ETL run
     last_seen_at: datetime | None = None
 
 
 class AreaCountryMap(Document):
-    """Pont strArea (TheMealDB) -> cca3 (REST Countries); una àrea pot tenir més d'un país."""
+    """strArea (TheMealDB) -> cca3 (REST Countries) bridge; an area can have more than one country."""
 
     area: str
     cca3: str | None = None
@@ -86,7 +86,7 @@ class AreaCountryMap(Document):
 
 
 class EtlRun(Document):
-    """Registre d'una execució d'ETL: inici, fi, comptadors i error. `_id` és un ObjectId."""
+    """Record of an ETL run: start, end, counters and error. `_id` is an ObjectId."""
 
     id: str | None = Field(default=None, alias="_id")
     source: EtlSource
@@ -96,18 +96,18 @@ class EtlRun(Document):
     finished_at: datetime | None = None
     fetched: int = 0
     stored: int = 0
-    # Registres descartats a transform() (invàlids); el motiu de cadascun va al log
+    # Records dropped in transform() (invalid); the reason for each one goes to the log
     skipped: int = 0
     error: str | None = None
 
 
-# Índexs per col·lecció; database.init_db() els crea a l'arrencada (create_indexes és idempotent)
+# Indexes per collection; database.init_db() creates them at startup (create_indexes is idempotent)
 INDEXES: dict[str, list[IndexModel]] = {
     COUNTRIES: [IndexModel([("region", ASCENDING)])],
     MEALS: [
         IndexModel([("area", ASCENDING)]),
         IndexModel([("category", ASCENDING)]),
-        # Índex multiclau sobre l'array incrustat: top d'ingredients i Jaccard
+        # Multikey index on the embedded array: top ingredients and Jaccard
         IndexModel([("ingredients.name", ASCENDING)]),
         IndexModel([("first_seen_at", ASCENDING)]),
     ],

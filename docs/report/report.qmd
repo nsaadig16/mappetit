@@ -7,52 +7,1017 @@ author:
   - name: "Eduard Térmens Botanch"
     mail: "etb8@alumnes.udl.cat"
 date: today # YYYY-MM-DD
-# Uncomment these to add bibliography:
-#======================
-#bibliography: references.bibtex
-#biblio-style: ieee
-#cite-method: biblatex
-#======================
 
-#======================
-# You can toggle these:
-#======================
-lof: false             # List of figures
+lof: true              # List of figures
 toc: true              # Table of contents
 toc-depth: 2
 number-sections: true
 #====================
 ---
 
-# Title
-
-Lorem ipsum dolor sit amet.
-
-## Subtitle
-
-Lorem ipsum dolor sit amet. footnote^[This is a footnote].
-You can also cite bibliography:
-<!--Uncomment this to see it --> 
-<!-- Reference this[^@keyword] --> 
- Reference this ^[@keyword]  
-
-### Subsubtitle
-
-Lorem bla bla bla... $\text{inline } m^a \cdot th = \text{mod} e$
-
-$$
-\mathbb{B}igger ~~m^a \cdot th = \text{mod} e
-$$
-
-::: {#lst-code}
-
-``` {.python }
-print("This is some code!")
+```{=latex}
+\renewcommand{\arraystretch}{1.35}
+\setlength{\tabcolsep}{8pt}
 ```
-This is the caption!
-:::
 
-I'm referencing (@lst-code)!
+# Summary
+
+**Mappetit** is a data aggregation platform that crosses the world's cuisines with geographic and
+demographic data about countries. It answers questions such as which countries have more recipes than
+their population would suggest, whether neighbouring countries cook with the same ingredients, or
+whether fish and seafood are only a thing of countries with a coastline.
+
+It combines two public APIs that differ in domain and structure:
+
+- **TheMealDB** (recipes): name, category, cuisine area (`strArea`, e.g. *Italian*), ingredients and
+  preparation steps. Nested-by-letter search, 20 flat ingredient columns per recipe.
+- **REST Countries v5** (countries): ISO codes, population, area, land borders, demonyms, region and
+  whether the country is landlocked. Paginated JSON with nested objects and an API key.
+
+The two sources are joined by mapping each TheMealDB area to one or more countries through their
+demonym (*Italian* $\rightarrow$ ITA), the country name, or a small table of manual exceptions.
+
+The main features of the platform are:
+
+- **Data ingestion layer (DISL):** one idempotent ETL per source on a common `BaseETL`, scheduled in the
+  background with APScheduler, rate-limited, logged run by run in `etl_runs` and runnable on demand by
+  an admin (`POST /etl/{source}/run` $\rightarrow$ `202` with a run identifier).
+- **Distributed storage:** a three-node MongoDB replica set with majority writes and reads.
+- **Secured REST API (FastAPI):** JWT access and refresh tokens, argon2id password hashes, `admin` and
+  `user` roles, soft deletes, one error format for the whole API and a request identifier on every
+  response and log line.
+- **Eight analytical endpoints**, four of which combine both sources (coverage per capita, seafood in
+  landlocked vs coastal countries, ingredient similarity of neighbours, Spearman correlations), with
+  filters, pagination, statistical tests and an explicit `quality` block that says how old the data is
+  and what is missing.
+- **Web interface** (React) with a user dashboard (world map, recipe search, one page per analysis with
+  overlay charts) and an admin dashboard (users, ETL runs, raw data, usage statistics and source health).
+- **Resilience:** explicit timeouts, retries with exponential backoff and jitter only for transient
+  errors, graceful degradation that keeps serving stored data, and `GET /health`.
+- **Load test** with Locust and a Redis cache for the most expensive endpoint, which cut its median
+  latency at 50 users from 280 ms to 31 ms.
+
+Everything runs from a clean clone with `make up` (Docker Compose). Optional modules E (gRPC) and F
+(quantum) were not implemented: we focused on the mandatory modules.
+
+# Architecture and design decisions
+
+## Architecture diagram
+
+![System architecture. All services run in Docker Compose. MongoDB and Redis are only on the `internal` network, which has no Internet access; the backend is also on the `egress` network, the only way out to the public APIs.](figures/architecture.png){#fig-architecture width=100%}
+
+@fig-architecture shows the components of the platform:
+
+- **frontend**: nginx serves the React build on port 8080 and forwards `/api` to the backend, so the
+  browser always talks to a single origin.
+- **backend**: a single FastAPI process (uvicorn) organised as one package per domain (`auth`, `users`,
+  `ingestion`, `analytics`, `recipes`, `admin`, `health`). Routers contain no business logic. The DISL
+  (scheduler, ETLs and HTTP client) runs inside the same process.
+- **MongoDB replica set `rs0`**: three `mongod` nodes (`mongo1` has priority 2 so it is the preferred
+  primary). `mongo1` initialises the replica set from its own healthcheck the first time, and the
+  backend only starts once a primary has been elected.
+- **Redis**: cache of the most expensive analytical result (see @sec-load).
+- **Two Docker networks**: `internal` (`internal: true`, no Internet) for the databases, and `egress`
+  for the backend and nginx. Disconnecting the backend from `egress` (`make cut-internet`) simulates the
+  failure of both external sources without touching anything else, which is our failure scenario.
+
+## Main decisions
+
+We kept a decision log during the whole project (`docs/context/decisions.md`, more than 100 entries,
+with the date, the reason and the discarded alternatives). @tbl-decisions summarises the decisions that
+shaped the system most; the rest are explained in the section where they apply.
+
+| Decision | Reason | Discarded alternatives |
+|---|---|---|
+| MongoDB replica set of 3 nodes instead of PostgreSQL (changed on 9 Dec), with `w=majority` and `readConcern majority` | The database must be distributed: replication and automatic failover are native, and an acknowledged write survives the loss of the primary | PostgreSQL + streaming replication + Patroni (much harder to run); single-node PostgreSQL (not distributed); `w=1` (writes can be lost on failover) |
+| Natural key of the source as `_id` (`idMeal`, `cca3`) + SHA-256 `content_hash` | Idempotent upserts on the source key; only changed documents are written | Auto-increment ID + unique column; rewriting every document |
+| ETLs scheduled with APScheduler inside the backend; manual runs in their own `asyncio` task | Background ETLs without an extra service; `POST /etl/{source}/run` returns `202` at once | Celery + broker (one more service for two jobs); running the ETL inside the request |
+| One error format `{"error": {code, message, details, request_id}}`, validation errors as `400` | Required by the statement; the `code` distinguishes cases that share a status (`TOKEN_EXPIRED` vs `INVALID_CREDENTIALS`) | FastAPI default `{"detail": ...}` and `422` |
+| Analytical envelope `{data, meta, quality}`; `degraded` when the last run failed or the data is older than 2$\times$ the cron interval | One shape for the frontend; `quality` reports data age and missing data with a rule that adapts to each source | Different shape per endpoint; a fixed age threshold for all sources |
+| JWT with `type` and `jti`; refresh tokens stored and revocable; argon2id hashes | A refresh token cannot be used as an access token; logout really invalidates the refresh token | Stateless tokens (logout could not revoke anything); bcrypt (72-byte limit) |
+| Two Docker networks (`internal`, `egress`) | Simulate the failure of the external sources by cutting only the backend's way out | Blocking hosts with firewall rules |
+| Redis cache of `/analytics/similarity` with invalidation by generation | Bottleneck found in the load test; `quality` is still computed on every request | Precomputing only the default matrix; in-process cache; more uvicorn workers |
+
+: Main design decisions and discarded alternatives. {#tbl-decisions tbl-colwidths="[30,38,32]"}
+
+# Integrated APIs
+
+We explored both APIs by hand with Postman before writing any code (collection in `docs/apis/`). The
+information below was checked on 7 December 2026 and justifies the ingestion frequency of each source.
+
+| | TheMealDB | REST Countries |
+|---|---|---|
+| Domain | Recipes (dishes, categories, ingredients, area) | Countries (codes, population, area, borders, demonyms) |
+| Version and base URL | v1, `themealdb.com/api/json/v1/1` | v5, `api.restcountries.com` |
+| Authentication | Public test key `1` in the path | Personal free key in `Authorization: Bearer` |
+| Rate limit | Not published; we limit ourselves to 1 request/s | 20 requests / 10 s (Cloudflare) and 1,000 requests/month |
+| Storage terms | Copying and modifying the returned content is allowed (official endpoints only) | Cache at most 3 days; no offline copy of the dataset; no re-exposure as an API or download |
+| Requests per ETL run | 26 (`search.php?f=a` ... `z`) | ~3 (`limit=100`, follow `meta.more`, max 5 pages) |
+| Frequency | Every 12 h (00:00 and 12:00 UTC) | Daily at 03:00 UTC |
+
+: The two public APIs. {#tbl-apis tbl-colwidths="[20,40,40]"}
+
+**Why these two.** They differ both in domain (food vs geography) and in structure (a flat, letter-based
+search with 20 positional ingredient columns vs a paginated, nested JSON with a key), and they can still
+be joined in a meaningful way: a cuisine belongs to a country, and a country has a population, an area,
+neighbours and a coastline. This gives cross-source questions with a real answer instead of artificial
+joins.
+
+**TheMealDB.** The key `1` is shared by every free user and the terms ask to respect the rate limit
+without giving a figure, so the ETL self-limits to one request per second
+(`MEALDB_MIN_INTERVAL_SECONDS`). A run takes 26 requests, about 26 s; two runs a day are about 1,560
+requests a month. The catalogue changes slowly, but 12 hours is enough to date new recipes on the day
+they appear (`first_seen_at`) with a negligible load. Particularities handled by the ETL: an empty result
+is `200` with `{"meals": null}` (not a `404`); `idMeal` comes as text; unused ingredient slots are empty
+strings or `null`; and 190 of the 790 recipes (16 December) have no `strArea` but do have `strCountry`,
+which we use instead.
+
+**REST Countries.** Version 3.1, still used by most tutorials, is deprecated and now returns the error
+`countries.version_deprecated` with no data, so we use v5, which requires a personal key. The key is read
+from `COUNTRIES_API_KEY` and sent in a header rather than in the URL, so it never ends up in a logged URL.
+A run needs about 3 requests, around 90 a month or 9% of the free quota, which leaves room for manual
+runs. The `429` responses are generated by Cloudflare and have an HTML body, so the client never tries to
+parse them as JSON. The terms allow caching responses for at most three days and forbid re-exposing the
+dataset. We comply by:
+
+- refreshing daily, so in normal operation the stored data is never older than 24 hours;
+- marking the source as `degraded` once its data is older than 48 hours (2$\times$ the cron interval), before
+  the three-day limit is reached;
+- exposing only derived analytics; the raw country documents are visible only to admins
+  (`/admin/raw/countries`).
+
+We confirmed with Jordi Vilaplana during the follow-up review (16 December) that this use is acceptable.
+
+# Ingestion pipeline
+
+The Data Ingestion Service Layer lives in `backend/src/app/ingestion/`. Each source implements only
+`extract()` (an asynchronous generator of raw batches: one letter, one page) and `transform()` (raw
+record $\rightarrow$ Pydantic document); everything else is in `BaseETL`:
+
+```{.text}
+start(trigger)  -> insert etl_runs {status: running}
+                   (refused if this source is already running)
+execute(run_id) -> for each batch from extract():
+                      fetched += len(batch)
+                      transform() each record; invalid ones are skipped
+                      stored  += load(valid records)   # idempotent upsert
+                      update etl_runs (fetched, stored, skipped)
+                   after_load(): rebuild area -> country map,
+                                 invalidate the analytics cache
+                   finally: status success|failed, finished_at, error
+                   (never raises)
+```
+
+**Logging every run.** `etl_runs` stores the source, the trigger (`scheduled` or `manual`), the status
+(`running`, `success`, `failed`), the start and end time, the records fetched, stored and skipped, and a
+short error message. Progress is written after every batch, so the admin dashboard shows a run while it
+progresses. The log lines of a run carry its `run_id` (`etl_started`, `etl_record_skipped`,
+`etl_finished` with the duration).
+
+**Idempotency.** Each document uses the natural key of the source as `_id` (`idMeal` for recipes, ISO
+`cca3` for countries) and a SHA-256 `content_hash` of its content. Before writing a batch, the ETL reads
+the stored hashes and sends to `bulk_write` only the upserts of new or changed documents (`$set` for the
+content, `$setOnInsert` for `first_seen_at`). Running the same ETL twice creates no duplicates and the
+second run reports `stored = 0`, which makes the metric honest. `last_seen_at` is updated on every run,
+so a recipe that disappears from the source can be detected. Both properties are covered by tests
+(`test_run_is_idempotent_and_keeps_first_seen`, `test_run_is_idempotent`).
+
+**Cleaning and storing only what is relevant.** From TheMealDB we keep the name, category, area, tags,
+thumbnail URL, instructions, YouTube and source URLs (only `http`/`https`, to avoid `javascript:` links in
+the web), and the ingredients: the 20 column pairs become a list of `{name, measure}`, in lower case with
+normalised spaces and without empty or repeated entries ("Olive Oil" and "olive oil" must be the same
+ingredient for the Jaccard index). From REST Countries we keep the code, names, region, subregion,
+population, area, `landlocked`, borders, demonym, primary capital and languages. Countries without an
+alpha-3 code cannot be joined with borders or areas and are skipped (4 out of 254 in the first real run;
+the log line includes their name so they can be identified).
+
+**Invalid records vs failed runs.** A malformed record is skipped and counted in `skipped` without
+failing the run. An extraction or loading error (source down, database down) marks the run as `failed`
+and keeps what was already stored. In both cases the exception never leaves `execute()`: an ETL failure
+never takes the API down.
+
+**Scheduling.** APScheduler runs inside the API's event loop with one cron job per source (in UTC, to
+avoid daylight-saving jumps): `max_instances=1`, `coalesce=True` (if several runs were missed only one is
+executed) and a one-hour misfire grace time. A source runs at most once at a time, whether triggered by
+the scheduler or manually (a second manual request gets `409 CONFLICT`). On start-up, runs left as
+`running` by a previous process are marked `failed` ("interrupted: API restarted"), and every source
+without a successful run in the last 24 hours is executed 10 seconds after start-up, so a clean clone has
+data without waiting for the cron.
+
+**Rate limiting.** TheMealDB requests go through a `RateLimiter` that enforces a minimum interval
+between requests with an `asyncio.Lock`. REST Countries needs only about three requests per run, well
+under its 20 requests / 10 s limit.
+
+**Area $\rightarrow$ country mapping.** TheMealDB describes a recipe with an area (*Italian*, *Dominican*,
+*United States*), not a country code. `mapping.py` assigns countries to each area, case-insensitively,
+in this order:
+
+1. a manual table (`MANUAL_AREA_MAP`) for old or misspelt names (*Argentinian*, *Venezulan*), demonyms
+   that REST Countries writes differently, and areas that are not a country (*Unknown*);
+2. the English demonym of REST Countries (`demonyms.eng.m`). A demonym shared by several countries maps
+   to all of them (*Dominican* $\rightarrow$ Dominica and the Dominican Republic; *Congolese* $\rightarrow$ both Congos);
+3. the common or official name of the country, because TheMealDB sometimes uses a country name as the
+   area.
+
+The result is stored in `area_country_map` with the method used for each pair. Since it depends on both
+sources, it is rebuilt after the ETL of either source and at start-up; new pairs are written before stale
+ones are deleted, so a concurrent query never sees an empty collection.
+
+# Data model
+
+All collections live in the `mappetit` database of the replica set. Each `models.py` declares its
+documents (Pydantic) and an `INDEXES` variable; the indexes are created at start-up with
+`create_indexes`, which is idempotent. MongoDB has no fixed schema, so there are no migrations: the
+indexes are the only thing to version.
+
+| Collection | `_id` | Main fields | Indexes |
+|---|---|---|---|
+| `meals` | `idMeal` (int) | `name`, `category`, `area`, `tags[]`, `ingredients[{name, measure}]`, `instructions`, URLs, `content_hash`, `first_seen_at`, `updated_at`, `last_seen_at` | `area`, `category`, `ingredients.name` (multikey), `first_seen_at` |
+| `countries` | `cca3` | `name_common`, `name_official`, `region`, `subregion`, `population`, `area`, `landlocked`, `borders[]`, `demonym`, `capital`, `languages`, control fields | `region` |
+| `area_country_map` | ObjectId | `area`, `cca3`, `method` (`manual`, `demonym`, `name`) | unique `(area, cca3)`; `cca3` |
+| `etl_runs` | ObjectId (`run_id`) | `source`, `trigger`, `status`, `started_at`, `finished_at`, `fetched`, `stored`, `skipped`, `error` | `(source, started_at desc)` |
+| `users` | ObjectId | `username`, `email`, `password_hash`, `role`, `created_at`, `deleted_at` | unique `username` (also for deleted users) |
+| `refresh_tokens` | `jti` | `user_id`, `expires_at`, `revoked_at` | TTL on `expires_at` |
+| `request_log` | ObjectId | `method`, route template, `status`, `user_id`, `duration_ms`, `at` | TTL on `at` (30 days) |
+
+: Collections, keys and indexes. {#tbl-model tbl-colwidths="[17,13,45,25]"}
+
+Some modelling choices deserve a comment:
+
+- **Embedded ingredients.** A recipe is always read whole, and the analytics work on sets of ingredients,
+  so embedding them avoids a `$lookup`. The multikey index on `ingredients.name` serves the ingredient
+  queries.
+- **Many-to-many area $\leftrightarrow$ country.** One area can be several countries (shared demonyms), hence the unique
+  index on the pair instead of on the area.
+- **Three timestamps.** `first_seen_at` (only on insert) is the base of the catalogue growth series;
+  `updated_at` changes only if the content changed; `last_seen_at` changes on every run.
+- **Expiring data.** MongoDB deletes expired refresh tokens and request logs older than 30 days by
+  itself, through TTL indexes.
+- **Replication.** Every document is stored on the three nodes. With three voting members the replica
+  set keeps a majority, and therefore a primary, if any one node fails; majority write and read concerns
+  make sure that what the API confirmed or read is not rolled back by an election. The cluster has no
+  authentication: it is reachable only from the `internal` Docker network and publishes no ports, and
+  authentication inside a replica set needs a shared key file that adds configuration with no benefit in
+  this deployment.
+
+# Aggregation logic and formulas
+
+The analytics are split into three layers: pure functions without database access (`stats.py`,
+unit-tested), MongoDB aggregation pipelines (`queries.py`) and a service that validates parameters,
+combines the sources and builds the `quality` block (`service.py`). Every endpoint documents in OpenAPI
+how to read its metrics.
+
+**Attributing recipes to countries.** A recipe belongs to the countries mapped from its area. A recipe
+of a shared area (*Dominican*) counts for each of its countries; in region or group totals each area is
+counted once, so recipes are never duplicated in a total. Recipes of unmapped areas are excluded from
+country metrics and listed in `quality.missing`.
+
+**Recipes per million inhabitants** (`/analytics/coverage`), for a country or region $c$:
+$$
+\text{per\_million}(c) = \frac{\text{recipes}(c)}{\text{population}(c)} \times 10^6
+$$
+It shows which cuisines are over-represented in TheMealDB relative to the size of the country (small
+islands with several recipes) and which large countries are under-represented. The summary also reports
+`mapped_share` (recipes attributed to some country / all recipes) and `country_coverage` (countries with
+at least one recipe / countries in scope).
+
+**Jaccard similarity** (`/analytics/similarity`, `/analytics/neighbours`). Each cuisine or country is the
+set $I$ of distinct ingredients of its recipes:
+$$
+J(A, B) = \frac{|I_A \cap I_B|}{|I_A \cup I_B|} \in [0, 1]
+$$
+0 means no common ingredient and 1 the same set. Values around 0.2–0.3 are already high because every
+cuisine has many specific ingredients. Areas with fewer than `min_recipes` recipes (3 by default) are
+excluded because small sets are noisy; without an explicit list, the 30 areas with most recipes are
+compared (at most 435 pairs).
+
+**Neighbours vs non-neighbours** (`/analytics/neighbours`). All pairs of countries with enough recipes
+are split into neighbours (land border according to REST Countries) and non-neighbours. Pairs that share
+a TheMealDB area are excluded because their sets are identical by construction (Dominica and the
+Dominican Republic would have $J = 1$). The endpoint reports the mean and median Jaccard of each group,
+$$
+\text{lift} = \frac{\overline{J}_{\text{neighbours}}}{\overline{J}_{\text{non-neighbours}}}
+$$
+(1.3 means bordering countries share 30% more of their ingredients), and the p-value of a one-sided
+**Mann-Whitney U** test with the alternative "neighbour similarities tend to be larger". We use a rank
+test because the Jaccard values are bounded and far from normal.
+
+**Spearman correlation** (`/analytics/correlation`) between a country variable
+$x \in \{\text{population}, \text{area}, \text{density}, \text{borders}\}$ and a recipe variable
+$y \in \{\text{recipes}, \text{distinct ingredients}, \text{recipes per million}\}$. Values are replaced
+by their ranks (ties get the average rank) and Pearson's coefficient is computed on the ranks:
+$$
+\rho = \frac{\sum_i (R_i - \bar R)(S_i - \bar S)}{\sqrt{\sum_i (R_i - \bar R)^2 \sum_i (S_i - \bar S)^2}},
+\qquad
+t = \rho \sqrt{\frac{n-2}{1-\rho^2}} \sim t_{n-2}
+$$
+The two-sided p-value comes from Student's $t$ with $n-2$ degrees of freedom. Populations and areas span
+several orders of magnitude, and Pearson would be driven by the few largest countries; Spearman measures
+any monotonic relation and is robust to them. The response labels the strength with Cohen's convention
+(negligible $<0.1$, weak $<0.3$, moderate $<0.5$, strong otherwise). By default only countries with at
+least one recipe are used: about 85% of the countries have none, and with zeros the coefficient would
+mostly measure which countries appear in TheMealDB (`include_zero=true` adds them).
+
+**Seafood in landlocked vs coastal countries** (`/analytics/landlocked-seafood`). A recipe is fish or
+seafood if its category is *Seafood* or one of its ingredients matches a whole-word regular expression of
+fish and shellfish names that excludes sauces (*fish sauce* and *oyster sauce* are common condiments far
+from the sea). The same expression is used in Python and in MongoDB (`$regexMatch`). For each group $g$:
+$$
+\hat p_g = \frac{\text{seafood recipes}_g}{\text{recipes}_g},
+\qquad
+\text{difference\_pp} = 100\,(\hat p_{\text{landlocked}} - \hat p_{\text{coastal}})
+$$
+and the two-sided p-value of the pooled two-proportion z-test:
+$$
+\hat p = \frac{x_1 + x_2}{n_1 + n_2},\qquad
+z = \frac{\hat p_1 - \hat p_2}{\sqrt{\hat p (1-\hat p)\left(\frac{1}{n_1}+\frac{1}{n_2}\right)}}
+$$
+Few landlocked countries have recipes, so the documentation warns to read this p-value with care.
+
+**Top ingredients and categories** (`/analytics/ingredients/top`, `/analytics/catalog/categories`):
+counts with `$unwind` + `$group`, and $\text{share} = \text{recipes with the ingredient} / \text{recipes
+matching the filters}$. The `region` and `country` filters are cross-source: they keep only the areas
+mapped to that region or country.
+
+**Catalogue growth** (`/analytics/catalog/growth`): recipes grouped by the period (day, week starting on
+Monday, or month) of their `first_seen_at`, plus a cumulative total. Every period of the range is
+returned, with 0 when no recipe appeared, and `null` for periods that end before our first ingestion,
+which are *unknown* rather than *zero*; `quality.missing` says so explicitly. This is the time-series
+alignment and missing-period handling that B2 asks for.
+
+**Parameter validation.** Every parameter has a type and bounds (`limit` $\le$ 100, `min_recipes` 1–100,
+`from` $\le$ `to`, `to` not in the future, at most 366 periods). Text filters (`area`, `category`, `region`,
+`country`) are validated case-insensitively against the values stored in the database, so an unknown
+value returns `400 VALIDATION_ERROR` naming the field instead of a misleading empty result, without
+hard-coding lists that may change in the source.
+
+# REST API
+
+## Authentication and token flow
+
+![Authentication flow: login, authenticated requests, automatic renewal after `TOKEN_EXPIRED` and logout.](figures/tokens.png){#fig-tokens width=80%}
+
+@fig-tokens shows the token lifecycle.
+
+- **Passwords** are stored only as argon2id hashes (`pwdlib`, the library recommended by FastAPI);
+  the salt and parameters are inside the hash. argon2id is the algorithm recommended by OWASP.
+- **Tokens** are JWT HS256 with `sub` (user id), `role`, `type` (`access` or `refresh`), `iat`, `exp`
+  and a random `jti`. The access token lives 15 minutes and the refresh token 7 days. Decoding requires
+  the expected `type`, so a stolen refresh token cannot be used as an access token.
+- **Refresh tokens are stored** in `refresh_tokens` with their `jti` as `_id`. `/auth/refresh` checks
+  that the token is not revoked and reads the current role from the database, so a role change applies at
+  the next renewal. `/auth/logout` sets `revoked_at`. Changing the password revokes all the user's refresh
+  tokens.
+- **Indistinguishable failed logins.** A wrong username and a wrong password return the same
+  `401 INVALID_CREDENTIALS` with the same message. If the user does not exist the password is still
+  verified against a dummy hash, so the response time does not reveal it either.
+- **Expired vs invalid tokens.** An expired token returns `401 TOKEN_EXPIRED`; a bad signature, a
+  malformed token or the wrong type returns `401 INVALID_CREDENTIALS`, always with
+  `WWW-Authenticate: Bearer`. The frontend renews only on `TOKEN_EXPIRED`, never on a forged token, and
+  concurrent requests share a single renewal.
+- **Authorisation.** `get_current_user` validates the access token and also checks that the user exists
+  and is not deleted, so a deleted user loses access at once instead of when the token expires.
+  `require_admin` protects the admin endpoints. A normal user gets `403` for any user id that is not their
+  own, whether it exists or not, so ids cannot be probed; only admins see `404`. The last active admin
+  cannot be deleted or demoted (`409`), and the initial admin is created at start-up from
+  `BOOTSTRAP_ADMIN_*` only if it does not exist.
+
+## Endpoints
+
+The full documentation, with examples and the interpretation of every metric, is generated by FastAPI at
+`http://localhost:8000/docs`. @tbl-endpoints lists all endpoints.
+
+| Group | Endpoint | Access | Success / errors |
+|---|---|---|---|
+| Auth | `POST /auth/register` | Public (admin to create an admin) | 201 / 400, 409 |
+| | `POST /auth/login` | Public | 200 / 401 |
+| | `POST /auth/refresh` | Refresh token | 200 / 401 |
+| | `POST /auth/logout` | Refresh token | 204 / 401 |
+| Users | `GET /users/{id}` · `PUT /users/{id}` · `DELETE /users/{id}` | Owner or admin | 200, 200, 204 / 400, 401, 403, 404 |
+| | `GET /users?page=&limit=&role=` | Admin | 200 / 400, 401, 403 |
+| | `PUT /users/{id}/role` | Admin | 200 / 400, 401, 403, 404, 409 |
+| Analytics | `GET /analytics/coverage` · `/correlation` · `/neighbours` · `/landlocked-seafood` (cross-source) | User | 200 / 400, 401 |
+| | `GET /analytics/similarity` · `/ingredients/top` · `/catalog/categories` · `/catalog/growth` | User | 200 / 400, 401 |
+| Recipes | `GET /recipes` · `GET /recipes/{id}` | User | 200 / 400, 401, 404 |
+| ETL | `POST /etl/{source}/run` | Admin | 202 / 400, 401, 403, 409 |
+| | `GET /etl/{source}/results` · `/history` · `/runs/{run_id}` | Admin | 200 / 400, 401, 403, 404 |
+| Admin | `GET /admin/usage?days=` · `GET /admin/raw/{table}` | Admin | 200 / 400, 401, 403 |
+| Health | `GET /health` | Public | 200 / 503 |
+
+: Endpoints of the API (`source` is `mealdb` or `countries`). {#tbl-endpoints tbl-colwidths="[11,47,20,22]"}
+
+**Common conventions.**
+
+- *One error format* for every status from 400 to 500:
+  `{"error": {"code", "message", "details", "request_id"}}`. `code` comes from a closed list
+  (`VALIDATION_ERROR`, `INVALID_CREDENTIALS`, `TOKEN_EXPIRED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`,
+  `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`); `details` lists the wrong fields in validation errors.
+  Unhandled exceptions return a generic `500` and the traceback goes only to the log, with the same
+  `request_id`.
+- *Pagination* with `page` and `limit` (default 1 and 20, maximum 100): a larger `limit` is a `400`, a
+  page out of range is an empty list, and `meta` carries `page`, `limit`, `total` and `pages`.
+- *Analytical envelope* `{data, meta, quality}`; `meta.filters` returns the canonical value of every
+  filter that was applied (e.g. `europe` $\rightarrow$ `Europe`).
+
+**Example 1: cross-source analytics.** A real response from our instance, shortened:
+
+```{.bash}
+curl "http://localhost:8000/analytics/coverage?group_by=region&limit=2" \
+     -H "Authorization: Bearer $TOKEN"
+```
+
+```{.json}
+{
+  "data": {
+    "summary": {"total_recipes": 790, "mapped_recipes": 790, "countries": 250,
+                "countries_with_recipes": 63, "country_coverage": 0.252},
+    "items": [
+      {"region": "Europe", "countries": 53, "countries_with_recipes": 21,
+       "population": 738119726, "recipes": 317, "recipes_per_million": 0.4295},
+      {"region": "Americas", "countries": 56, "countries_with_recipes": 18,
+       "population": 1047659150, "recipes": 208, "recipes_per_million": 0.1985}
+    ]
+  },
+  "meta": {"page": 1, "limit": 2, "total": 6, "pages": 3,
+           "filters": {"group_by": "region", "region": null,
+                       "min_recipes": 0, "sort": "recipes"}},
+  "quality": {"degraded": false,
+              "sources": {"mealdb": {"last_success": "...", "age_hours": 23.1,
+                                     "last_error": null},
+                          "countries": {"...": "..."}},
+              "missing": ["..."]}
+}
+```
+
+**Example 2: starting an ETL** (admin). The response returns immediately with the run identifier and the
+URL to follow it; a second request while the run is in progress returns `409 CONFLICT`.
+
+```{.bash}
+curl -X POST http://localhost:8000/etl/mealdb/run \
+     -H "Authorization: Bearer $ADMIN_TOKEN"
+# 202 {"run_id": "...", "source": "mealdb", "status": "running",
+#      "status_url": "/etl/mealdb/runs/..."}
+curl http://localhost:8000/etl/mealdb/runs/<run_id> \
+     -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+
+**Example 3: validation error.** Same format as every other error, with the field that failed:
+
+```{.json}
+{"error": {"code": "VALIDATION_ERROR", "message": "Invalid request",
+           "details": [{"field": "limit",
+                        "issue": "Input should be less than or equal to 100"}],
+           "request_id": "294f57e8247e4560986d6e0b299cd85b"}}
+```
+
+**Changes with respect to the statement.** The statement allows different paths and payloads if they
+are justified; these are ours:
+
+- *Login by username.* The statement does not require an e-mail, so `email` is optional and the login
+  uses the unique `username`.
+- *Validation errors are `400`, not FastAPI's `422`*, so invalid input has one status in the whole API,
+  as the users endpoints of the statement require.
+- *`PUT /users/{id}` accepts only `email` and `password`.* Any other field (`role`, `username`) is a
+  `400`: the role changes only through `PUT /users/{id}/role` (admin), so a user cannot promote
+  themselves, and usernames are fixed because they cannot be reused after a soft delete.
+- *`/auth/refresh` and `/auth/logout` take the refresh token in the body*; logout revokes that token.
+- *`409` on `PUT /users/{id}/role` and `DELETE /users/{id}`* when the last admin would be removed.
+- *Extra endpoints:* `GET /etl/{source}/runs/{run_id}` and the `?status=` filter on `/history`, so the
+  admin dashboard follows the exact run it started (`/results` could already belong to another run);
+  `GET /recipes` and `/recipes/{id}`, needed by the map and the recipe search (TheMealDB's terms allow
+  it; REST Countries data is never exposed this way); `GET /admin/usage` and `GET /admin/raw/{table}`
+  for the admin dashboard. `/admin/raw` uses a closed list of collections and never exposes `users` or
+  `refresh_tokens`.
+- *`/health` is public*, so it can be used by health checks and by the home page before login; it
+  contains no keys or URLs.
+
+# Resilience
+
+**Timeouts.** Every external call goes through `ingestion/http_client.py`, a single shared
+`httpx.AsyncClient` with an explicit timeout (`HTTP_TIMEOUT_SECONDS`, 10 s by default). No other module
+calls the public APIs.
+
+**Retries.** `get_json` classifies each response and retries only transient errors, using `tenacity`:
+
+| Outcome | Retried? |
+|---|---|
+| Timeout, network error (connection refused, DNS, network cut) | Yes |
+| `429`, `500`, `502`, `503`, `504` | Yes |
+| Any other `4xx` (`400`, `401`, `403`, `404`) | No: fails at once |
+| `2xx` with a body that is not JSON | No |
+
+: Error classification of the HTTP client. {#tbl-retries tbl-colwidths="[70,30]"}
+
+Retries use exponential backoff with jitter (1 s initial wait, doubling, capped at 30 s) and at most
+`HTTP_MAX_RETRIES` attempts (4). If a `429` carries `Retry-After`, we wait at least that long (also capped).
+The jitter keeps several retries from hitting the source at the same instant. Each retry is logged
+(`http_retry`) without headers, because the REST Countries key travels in one. The behaviour is covered by
+eight unit tests with the API mocked with `respx` (`tests/test_http_client.py`), including "client errors
+are not retried" and "gives up after max attempts".
+
+**Graceful degradation.** The analytics always read from MongoDB, never from the external APIs, so a
+source that is down never stops the API from answering. What changes is the `quality` block:
+
+- `sources.<source>` gives the last successful run, the age of the data in hours and the last error;
+- `degraded` becomes true when the last run of a source used by the endpoint failed, or when its data is
+  older than twice its cron interval (24 h for TheMealDB, 48 h for REST Countries);
+- `missing` lists, in words, what is incomplete.
+
+The home page, the map and every analysis page end with a notice that gives the age of each source;
+when `degraded` is true it turns into a *Degraded data* warning, and the page keeps showing the stored
+data.
+
+**`GET /health`** reports the database (`ping` with a 2-second timeout), whether the scheduler is
+running and, for each source, a state (`ok`, `stale`, `failing` or `no_data`), the last successful run,
+the age of the data, the status and error of the last run, and the next scheduled run. The overall status
+is `ok`, `degraded` if any source is not `ok`, or `down` with `503` if the database does not answer. With
+the database unreachable, the response observed locally was:
+
+```{.json}
+{"status": "down", "database": {"status": "down"},
+ "scheduler_running": false, "sources": {}}
+```
+
+**Other failure modes handled.**
+
+- *ETL failures* are caught inside `BaseETL.execute()`, recorded in `etl_runs` and logged; they never
+  propagate. If the database fails while saving the final state, that is only logged.
+- *Process restarts* in the middle of a run leave no eternal `running` runs (they are marked `failed` on
+  start-up) and refresh stale sources automatically.
+- *MongoDB node failure*: with three nodes, the replica set elects a new primary if the primary fails,
+  and `retryWrites` retries a write interrupted by the election.
+- *Redis failure*: the cache is an optimisation; if Redis does not answer within 0.5 s the result is
+  computed as before and Redis is not tried again for 30 s, so the cache never makes the API fail or slow
+  down (`test_redis_down_falls_back_and_cools_down`).
+- *Usage statistics*: `request_log` is written in the background; if the write fails the entry is lost
+  and a warning is logged, but the request is not affected.
+
+**Failure scenario.** For the demo we cut the backend's access to the Internet while the rest of the
+platform keeps running:
+
+```{.bash}
+make cut-internet  # disconnects the backend from the egress network
+curl -X POST http://localhost:8080/api/etl/mealdb/run \
+     -H "Authorization: Bearer $ADMIN_TOKEN"
+curl http://localhost:8080/api/health
+curl http://localhost:8080/api/analytics/coverage \
+     -H "Authorization: Bearer $TOKEN"
+make restore-internet
+```
+
+While the backend is disconnected from `egress`, port 8000 is no longer published, but the web still
+reaches the API through nginx on the `internal` network. The expected behaviour, which our tests also
+check with the external APIs mocked (`test_health_reports_failing_source_and_age`,
+`test_invalid_key_fails_without_retry_and_api_stays_up`, `test_extract_retries_transient_error`), is:
+
+1. the ETL request is accepted (`202`); each request to TheMealDB fails with a network error and is
+   retried with backoff until the attempts are exhausted;
+2. the run ends as `failed`, with the error in `etl_runs` and in the admin dashboard;
+3. `/health` reports the source as `failing`, with the last error and the age of the stored data, and the
+   overall status as `degraded`;
+4. the analytical endpoints keep answering `200` with the stored data and `quality.degraded = true`, and
+   the web shows the warning;
+5. after `make restore-internet`, the next successful run brings the source back to `ok`.
+
+**Result.** We ran the scenario on the final version on 21 December, ten minutes after a successful
+ingestion of both sources, and launched the TheMealDB ETL from the admin dashboard. The backend log
+(without the `backend-1 |` prefix of Docker Compose) shows the whole run:
+
+```{.json}
+{"run_id": "6b2951ab15ef33e09038de7e", "source": "mealdb",
+ "event": "etl_started", "level": "info",
+ "timestamp": "2026-12-21T16:19:55.876057Z"}
+{"source": "mealdb", "status_code": null, "attempt": 1, "wait_seconds": 1.64,
+ "error": "mealdb: network error: ConnectError", "event": "http_retry",
+ "level": "warning", "timestamp": "2026-12-21T16:19:55.905235Z"}
+{"source": "mealdb", "status_code": null, "attempt": 2, "wait_seconds": 2.12,
+ "error": "mealdb: network error: ConnectError", "event": "http_retry",
+ "level": "warning", "timestamp": "2026-12-21T16:19:57.552529Z"}
+{"source": "mealdb", "status_code": null, "attempt": 3, "wait_seconds": 4.71,
+ "error": "mealdb: network error: ConnectError", "event": "http_retry",
+ "level": "warning", "timestamp": "2026-12-21T16:19:59.677602Z"}
+{"run_id": "6b2951ab15ef33e09038de7e", "source": "mealdb", "status": "failed",
+ "fetched": 0, "stored": 0, "skipped": 0, "duration_seconds": 8.52,
+ "event": "etl_finished", "level": "info",
+ "timestamp": "2026-12-21T16:20:04.400885Z"}
+```
+
+The first request of the run (recipes starting with `a`) failed with `ConnectError`, which is what
+`httpx` raises when there is no route to the host. There is no HTTP response, so `status_code` is
+`null`. The client classified it as transient and retried it three times, after waiting 1.64, 2.12 and
+4.71 s: the exponential backoff of 1, 2 and 4 s plus up to one second of jitter. The fourth attempt
+failed too, so the client gave up (`HTTP_MAX_RETRIES` is 4) and the ETL finished as `failed` 8.5 s after
+starting, with nothing fetched or stored. Nothing already in the database was lost, and the API kept
+answering during and after the run. @fig-no-internet shows the failed run in the admin dashboard.
+
+![Admin *Data sources* page after the failed TheMealDB run.](figures/no_internet.png){#fig-no-internet width=90%}
+
+Right after the run, `/health` reported:
+
+```{.json}
+{"status": "degraded", "database": {"status": "up"}, "scheduler_running": true,
+ "sources": {
+   "mealdb": {"status": "failing", "degraded": true, "running": false,
+              "last_success": "2026-12-21T16:09:39.053000Z", "age_hours": 0.18,
+              "last_run_status": "failed",
+              "last_error": "mealdb: network error: ConnectError",
+              "last_error_at": "2026-12-21T16:20:04.396000Z",
+              "next_run": "2026-12-22T00:00:00Z"},
+   "countries": {"status": "ok", "degraded": false, "running": false,
+                 "last_success": "2026-12-21T16:09:15.868000Z",
+                 "age_hours": 0.18,
+                 "last_run_status": "success", "last_error": null,
+                 "last_error_at": null, "next_run": "2026-12-22T03:00:00Z"}}}
+```
+
+How to read this response:
+
+- **TheMealDB is `failing` but still has data.** Its last run failed, but the last successful one was
+  11 minutes earlier (`age_hours` 0.18). That is the data the platform keeps serving.
+- **REST Countries is still `ok`.** It was not called during the cut and its data is recent, so a single
+  failing source does not mark the other as degraded.
+- **The overall status is `degraded`, not `down`.** The database answers, so the platform keeps working
+  with stored data and `/health` returns `200`. A `503` is reserved for a database failure.
+- **The scheduler is still running.** The next automatic TheMealDB run is at 00:00 UTC, and it will
+  recover the source without anyone's intervention if the connection is back by then.
+
+In the user dashboard, the pages kept showing the stored recipes and analyses, and the notice at the
+bottom of each page turned into the *Degraded data* warning (@fig-degraded).
+
+![User dashboard during the failure: the stored data is still shown, with the *Degraded data* warning.](figures/degraded.png){#fig-degraded width=90%}
+
+# Load testing {#sec-load}
+
+**Method.** We used Locust 2.48 in headless mode (`make loadtest u=<users> tag=<before|after>`), always
+against our own platform (`http://localhost:8000`), never against the public APIs. Each run lasts
+60 seconds at 10 and at 50 concurrent users, all started at once. Every virtual user waits between 0.5 and
+1.5 s between requests and calls two endpoints:
+
+- `/analytics/similarity` (weight 3) without parameters, i.e. the Jaccard matrix of all cuisines with at
+  least 3 recipes, the most expensive analytical endpoint;
+- `/health` (weight 1), a light endpoint used as a reference.
+
+A single login is done before the test starts and the token is shared by all users. Our first attempt
+logged in every virtual user in `on_start`: argon2 hashing is deliberately slow and synchronous, and 50
+simultaneous logins blocked the event loop, made `/health` return `503` and polluted the measurements.
+
+**Environment.** A Lenovo IdeaPad 1 (AMD Ryzen 5 7520U, 8 threads, 13 GiB RAM, Fedora 43, Docker 29.10)
+running the whole stack with `make up` (one uvicorn process, three MongoDB nodes, Redis) and Locust
+itself. Data: 790 recipes and 250 countries. The absolute figures depend on this laptop; what is
+comparable is before vs after, measured on the same machine with the same data. *Before* is commit
+`85fa610` and *after* is commit `d5fd5f6`.
+
+| Run | Endpoint | Requests | req/s | Median (ms) | p95 (ms) | Errors |
+|---|---|---:|---:|---:|---:|---:|
+| Before, 10 users | `/analytics/similarity` | 407 | 6.8 | 79 | 180 | 0% |
+| | `/health` | 144 | 2.4 | 17 | 87 | 0% |
+| Before, 50 users | `/analytics/similarity` | 1,684 | 28.3 | 280 | 740 | 0% |
+| | `/health` | 584 | 9.8 | 180 | 500 | 0.17% (1 $\times$ 503) |
+| After, 10 users | `/analytics/similarity` | 422 | 7.1 | 21 | 33 | 0% |
+| | `/health` | 153 | 2.6 | 17 | 30 | 0% |
+| After, 50 users | `/analytics/similarity` | 2,111 | 35.4 | 31 | 91 | 0% |
+| | `/health` | 718 | 12.1 | 24 | 80 | 0% |
+
+: Load-test results (from `loadtest/results/*_stats.csv`). {#tbl-load tbl-colwidths="[20,25,11,9,13,10,12]"}
+
+![Median (solid) and p95 (light) latency before and after the cache.](figures/loadtest.png){#fig-load width=100%}
+
+**Bottleneck.** Before the change, every request to `/analytics/similarity` ran two aggregations and
+then computed the Jaccard index of every pair of cuisines in Python. That computation is CPU-bound and
+runs on the single event loop of the single uvicorn process, so while it runs no other request
+progresses. The evidence is `/health`, which does almost no work: at 50 users its median went from 17 to
+180 ms, and once its 2-second database `ping` timed out and it returned `503`. If MongoDB were the
+bottleneck, `/health` would not have suffered that much; what it was waiting for was the event loop.
+
+**Improvement.** We cached the result of `/analytics/similarity` in Redis, one entry per combination of
+parameters, with a TTL of 6 hours (`ANALYTICS_CACHE_TTL_SECONDS`). Invalidation uses a *generation*
+counter that is part of the key: every finished ETL and every start-up increments it, so old entries are
+never read again and expire on their own, and a result computed before an ETL finished is stored under
+the old generation and never served. The `quality` block is not cached: it is recomputed on every
+request so that `degraded` and the data age are always current. We discarded precomputing the matrix at
+the end of the ETL (it covers only the default parameters), an in-process cache (lost on restart and not
+shared between workers) and more uvicorn workers or `asyncio.to_thread` (they spread the computation but
+still repeat it on every request).
+
+**Results.** At 50 users the median latency of `/analytics/similarity` dropped from 280 to 31 ms (9$\times$)
+and its p95 from 740 to 91 ms (8$\times$); `/health` also recovered (median 180 $\rightarrow$ 24 ms) and the `503` disappeared,
+which confirms the diagnosis. Throughput rose from 38.1 to 47.5 requests/s in total. This is a closed
+workload: each user waits 1 s on average between requests, so the throughput is bounded by
+$N / (1\,\text{s} + \bar t)$, where $\bar t$ is the mean latency. With the observed mean latencies
+(314 ms before, 46 ms after) this bound gives 38.1 and 47.8 requests/s, which matches the measurements:
+after the change, throughput is limited by the users' think time, not by the server.
+
+**Limitations.** Locust always requests the same parameters, so after the first request every call is a
+cache hit; a different combination of parameters, or the first request after an ETL, still pays the full
+cost (as in the *before* runs). The tail is not gone either: at 50 users the p99 of
+`/analytics/similarity` is still 670 ms. A next step would be to move the Jaccard computation off the
+event loop or to precompute the per-area ingredient sets.
+
+# Logging and observability
+
+**Structured logs.** All logs are JSON lines produced by `structlog` with `timestamp` (ISO, UTC),
+`level`, `event` and context fields. Uvicorn's plain-text access log is disabled: our middleware writes
+one line per request with the method, the route template, the status, the user id and the duration.
+
+**Request identifier.** The middleware reuses the client's `X-Request-ID` if it is 1–64 characters of
+`[A-Za-z0-9._-]` (otherwise anyone could inject text into our logs), or generates a `uuid4`. It is bound
+to a `contextvars` context, so every log line of that request carries it, and it is returned in the
+`X-Request-ID` header and inside every error body, including `500` errors. A user can report an error
+with its `request_id` and we find all its log lines. ETL runs are not tied to a request, so their lines
+carry the `run_id` instead.
+
+**No secrets in logs.** A structlog processor (`redact_sensitive`) replaces with `[REDACTED]` the value
+of any sensitive key (`password`, `password_hash`, `token`, `access_token`, `refresh_token`,
+`authorization`, `jwt_secret`, `api_key`...) at any depth of the event, so a secret is hidden even if
+someone logs it by mistake (`test_logs_never_contain_secrets`). The HTTP client never logs headers.
+
+**Sample logs.** The lines below were produced by our backend running locally: a request with a
+client-provided identifier while the database was unreachable, a request with an invalid token, and two
+retries of a REST Countries call that returned `503`.
+
+```{.json}
+{"method": "GET", "path": "/health", "status": 503, "user_id": null,
+ "duration_ms": 2097.0, "event": "request", "request_id": "demo-health-1",
+ "level": "info",
+ "timestamp": "2026-12-21T10:28:09.831007Z"}
+{"method": "GET", "path": "/analytics/coverage", "status": 401, "user_id": null,
+ "duration_ms": 6.6, "event": "request",
+ "request_id": "d2efb9f721994ecc951e7e01e155db40", "level": "info",
+ "timestamp": "2026-12-21T10:28:09.850120Z"}
+{"source": "countries", "status_code": 503, "attempt": 1, "wait_seconds": 1.55,
+ "error": "countries: transient error (HTTP 503)", "event": "http_retry",
+ "level": "warning",
+ "timestamp": "2026-12-21T10:28:09.897066Z"}
+{"source": "countries", "status_code": 503, "attempt": 2, "wait_seconds": 2.16,
+ "error": "countries: transient error (HTTP 503)", "event": "http_retry",
+ "level": "warning",
+ "timestamp": "2026-12-21T10:28:11.449991Z"}
+```
+
+The client received the second request's identifier in the error body as well:
+
+```{.json}
+{"error": {"code": "INVALID_CREDENTIALS", "message": "Invalid token",
+           "details": null,
+           "request_id": "d2efb9f721994ecc951e7e01e155db40"}}
+```
+
+**Usage statistics.** Besides the logs, every request is stored in `request_log` with the route
+*template* (`/users/{user_id}`), not the real path, so the statistics group by endpoint; URLs that match
+no route are grouped as `(unmatched)`. `GET /admin/usage?days=` (1–30) aggregates the total requests,
+requests per endpoint and per user (top 50), and the error rate
+$(\text{4xx} + \text{5xx}) / \text{requests}$, with 4xx and 5xx counted separately to tell client errors
+from ours.
+
+# User interfaces
+
+The web is a React 19 single-page application built with Vite and served by nginx. TanStack Query
+caches the API responses, Axios adds the token and renews it automatically after `TOKEN_EXPIRED`, and
+Recharts draws the grouped bar and scatter charts; simple horizontal bars are plain HTML and CSS so that
+long labels adapt to mobile screens. The interface is in English, like the API's error messages, with our
+own CSS, a single self-hosted font and our own SVG icons, so it depends on no external service. Filters,
+the page and the selected country are kept in the URL, so every view can be shared and the back button
+works.
+
+**User dashboard.** Register, log in and edit the profile; a home page with the status of the platform;
+a world map (Natural Earth shapes precomputed in Equal Earth projection, coloured by number of recipes)
+that leads to the recipes of each country; a recipe search with filters and a recipe page; and one page
+per analysis (coverage per population, country size, neighbours, similarity, seafood, top ingredients,
+categories). The coverage page overlays both sources as percentages on a single axis (share of the
+world's population vs share of recipes), so the two series have the same unit and can be compared
+directly. At the bottom of the home page, the map and every analysis, a notice gives the age of each
+source and lists what is missing; when `quality.degraded` is true it becomes a *Degraded data* warning.
+
+**Admin dashboard.** User management (list with role filter, create, change role, delete); *Data
+sources*, to start an ETL, follow its progress and see the history of runs and the health of each source;
+*API usage*, with requests per endpoint and per user and the error rates; and *Raw data*, to browse the
+stored collections.
+
+@fig-ui-home to @fig-ui-recipe show the user dashboard and @fig-ui-admin-users to @fig-ui-admin-raw
+the admin dashboard. The degraded-data warning is shown in @fig-degraded.
+
+![Home page with the status of the platform and of each source.](figures/ui/home.png){#fig-ui-home width=90%}
+
+![World map coloured by number of recipes; selecting a country lists its recipes.](figures/ui/map.png){#fig-ui-map width=90%}
+
+![Coverage analysis: share of the population vs share of the recipes, both sources overlaid on one axis.](figures/ui/coverage.png){#fig-ui-coverage width=90%}
+
+![Recipe page with ingredients, steps and the countries of its cuisine.](figures/ui/recipe.png){#fig-ui-recipe width=90%}
+
+![Admin dashboard: user management.](figures/ui/admin-users.png){#fig-ui-admin-users width=90%}
+
+![Admin dashboard: requests per endpoint and per user, and error rates.](figures/ui/admin-usage.png){#fig-ui-admin-usage width=90%}
+
+![Admin dashboard: raw data of the stored collections.](figures/ui/admin-raw.png){#fig-ui-admin-raw width=90%}
+
+# Testing and continuous integration
+
+The backend has 93 automated tests (pytest) in 14 files, and the frontend 6 (Node's built-in test runner). They cover what
+the statement requires and more:
+
+| Area | Files | What they check |
+|---|---|---|
+| Authentication | `test_auth.py`, `test_security.py`, `test_users.py` | Register (default role, duplicates, invalid data, only admins create admins), login, indistinguishable 401, refresh, logout revocation, token types and expiry, 403/404 rules, soft delete, last admin |
+| ETL with mocked APIs | `test_etl_mealdb.py`, `test_etl_countries.py`, `test_etl_endpoints.py` | Transformations, `{"meals": null}`, pagination with the Bearer key, idempotency and `first_seen_at`, skipped records, invalid key fails without retries and the API stays up, `202`/`409` |
+| Resilience | `test_http_client.py`, `test_health.py`, `test_analytics_cache.py` | Retries and backoff, non-retried 4xx, HTML `429`, health states, cache invalidation and Redis down |
+| Analytics | `test_analytics.py` | Jaccard, Spearman with ties, seafood regex, aligned series, area mapping, the endpoints and their validation, empty database reported as degraded |
+| Cross-cutting | `test_errors.py`, `test_infra.py`, `test_admin.py`, `test_recipes.py` | Error format, request id (also in `500`), no secrets in logs, pagination, bootstrap admin, usage statistics, raw data |
+
+: Automated tests. {#tbl-tests tbl-colwidths="[18,32,50]"}
+
+External APIs are always mocked with `respx`; the scheduler is disabled in the tests so they never call
+the real services. The tests run against a real MongoDB replica set, in a separate database
+(`mappetit_test`) that is emptied before each test, because upserts, aggregation pipelines and majority
+concerns cannot be reproduced faithfully with an in-memory fake.
+
+A GitHub Actions workflow runs `ruff` and the whole backend test suite on every push and pull request.
+Since GitHub Actions services cannot pass arguments to `mongod`, the workflow starts a one-node replica
+set with `docker run --replSet` and `rs.initiate`, which has the same semantics (majority, transactions)
+as the three-node set. The last runs on `main` passed.
+
+# Deployment guide
+
+**Requirements.** Docker with Docker Compose, `make`, and a free REST Countries key (TheMealDB uses its
+public test key).
+
+```{.bash}
+git clone git@github.com:nsaadig16/mappetit.git
+cd mappetit
+cp .env.example .env   # then set the three change-me values
+make up                # docker compose up -d --build
+```
+
+| Service | Address |
+|---|---|
+| Web | `http://localhost:8080` |
+| API | `http://localhost:8000` |
+| Interactive OpenAPI documentation | `http://localhost:8000/docs` |
+
+: Exposed services. {#tbl-ports tbl-colwidths="[50,50]"}
+
+The replica set takes a few seconds to elect a primary the first time; the backend waits for it. About
+10 seconds after start-up the API runs the ETL of each source without recent data, so the platform has
+data without any manual step (TheMealDB takes about 30 s). The initial admin is `admin` with the password
+from `BOOTSTRAP_ADMIN_PASSWORD`.
+
+**Configuration.** Everything comes from environment variables read by `pydantic-settings`; the template
+is `.env.example` and no secret is in the repository. `MONGODB_URL`, `JWT_SECRET`,
+`BOOTSTRAP_ADMIN_PASSWORD` and `COUNTRIES_API_KEY` have no default value: the API refuses to start without
+them instead of using an insecure value. Other variables tune the token lifetimes, timeouts and retries,
+the ETL crons, the cache TTL, the CORS origins and the log level.
+
+**Other commands.** `make down`, `make logs` (backend JSON logs), `make test`, `make lint`,
+`make mongo-shell`, `make rs-status` (state of each replica-set member), `make cut-internet` /
+`make restore-internet` (failure scenario) and `make loadtest`.
+
+**Cloud deployment.** The platform has not been deployed to a cloud provider. The statement encourages
+it but does not require it, and we prioritised the mandatory requirements. Since everything is in Docker
+Compose, the same stack could run on a single virtual machine.
+
+# Use of AI
+
+Generative AI was used in this project, and as the statement requires we declare all of it, not only the
+part related to the user interface.
+
+**Tools.** Both members used Claude (Anthropic). The repository contains a `CLAUDE.md` file with the
+project rules (conventions, decision log, team task lists, what Claude may and may not touch) and the
+`docs/context/` folder, which we kept up to date so that the assistant worked with the same context as
+us.
+
+**What it was used for.**
+
+- *Naïm*: creating the skeleton of the repository, drafting the roadmap (the task lists in `docs/equip/`), storing each decision made in `docs/context/decisions.md` to keep a track of them, write the comments for the functions
+  and generating documentation/tables/diagrams to prepare this report.
+- *Eduard*: writing the comments of the functions, storing each decision made in `docs/context/decisions.md` and creation of the frontend.
+- *Both*: Used to improve the code structure, generate tests and write "mechanical" parts of the code.
+
+**Model used**
+
+Both members used Claude Opus 5.5 High. `claude.ai` and Claude Code were both used, the second one usually to update the context in `docs/context/`.
+
+## Prompt examples{.unnumbered}
+
+### Example 1: Documentation {.unnumbered}
+
+**Prompt.**
+
+> Actualitza documentació
+
+**Answer.** 
+
+> He actualitzat la documentació perquè reflecteixi l'estat actual del repo i de l'informe. No he tocat l'informe ni he fet cap commit.
+
+**Evaluation.** Usually no problems with these prompts.
+
+### Example 2: Comments {.unnumbered}
+
+**Prompt.**
+
+> *models.py:Meal* Afegeix comentaris a aquesta classe.
+
+**Answer.** 
+
+> He afegit comentaris als camps de contingut de Meal (backend/src/app/ingestion/models.py:56). Estan en català perquè és codi de la part de Naïm, i make lint passa.
+
+**Code.**
+
+```python
+class Meal(Document):
+    """Recepta de TheMealDB (només els camps rellevants); `_id` és l'idMeal de la font."""
+
+    id: int = Field(alias="_id")
+    name: str
+    category: str | None = None
+    area: str | None = None
+    thumbnail_url: str | None = None
+    tags: list[str] = Field(default_factory=list)
+    ingredients: list[MealIngredient] = Field(default_factory=list)
+    instructions: str | None = None
+    youtube_url: str | None = None
+    source_url: str | None = None
+
+    # Camps de control: els omple BaseETL (upsert_documents), no la font
+    content_hash: str | None = None
+    # first_seen_at només s'omple en inserir ($setOnInsert, base de /analytics/catalog/growth)
+    first_seen_at: datetime | None = None
+    # updated_at només canvia si el contingut (content_hash) ha canviat
+    updated_at: datetime | None = None
+    # last_seen_at s'actualitza a cada execució de l'ETL
+    last_seen_at: datetime | None = None
+```
+
+**Evaluation.** We usually check for correctness in the comments.
+
+### Example 3: Frontend {.unnumbered}
+
+**Prompt.**
+
+> Genera un component per a mostrar les receptes.
+
+**Answer.** 
+
+> He creat RecipeCard a frontend/src/components.tsx, al costat de RecipePhoto, i ara el fan servir el cercador (pages/Recipes.tsx) i el mapa (MapPage.tsx).
+
+**Code.**
+
+```tsx
+export function RecipeCard({ recipe }: { recipe: Recipe }) {
+  return (
+    <Link className="recipe-card" to={`/recipes/${recipe.id}`}>
+      <div className="frame"><RecipePhoto key={recipe.id} recipe={recipe} size="medium" /></div>
+      <strong>{recipe.name}</strong>
+      <span>{[recipe.area, recipe.category].filter(Boolean).join(" · ")}</span>
+    </Link>
+  );
+}
+```
+
+**Evaluation.** 
+We had to correct style decisions we disliked, some connections to the API but overall the code generated was solid enough.
+
+# Time spent
+
+| Module | Naïm (h) | Eduard (h) |
+|---|---:|---:|
+| A: data integration and ingestion | 5 | 1 |
+| B1: authentication and users | 1 | 6 |
+| B2: analytical endpoints | 5 | 2 |
+| C: user and admin interfaces | 1 | 6 |
+| D: deployment | 5 | 2 |
+| N1: resilience | 4 | 2 |
+| N2: load test | 3 | 1 |
+| N3: security, observability and tests | 3 | 6 |
+| Report and presentation | 5 | 5 |
+| **Total** | **32** | **31** |
+
+: Hours spent per member and module. {#tbl-hours}
+
+# Conclusions
+
+**What went well.** The platform covers every mandatory requirement and runs from a clean clone with one
+command. Keeping a decision log from the first day, with the discarded alternatives, made the design
+choices explicit and easy to defend, and it made the change from PostgreSQL to MongoDB on 9 December
+manageable. Defining the error format, the analytical envelope and the pagination together before
+splitting the work let us develop the backend and the frontend in parallel. The `quality` block turned
+two requirements (graceful degradation and explicit missing data) into a single mechanism visible from
+the API to the interface. The load test was useful beyond the figures: the slowdown of `/health` pointed
+to the real bottleneck, the event loop, instead of the database.
+
+**Limitations.**
+
+- A single backend process: the scheduler and the "one run per source at a time" lock live in memory, so
+  scaling the API to several replicas would need a distributed lock (e.g. in MongoDB with a TTL) and a
+  single scheduler.
+- CPU-bound work on the event loop: argon2 hashing and uncached analytics still block it under load.
+- Statistical power: only about a quarter of the countries have recipes and few landlocked countries do,
+  so several p-values are based on small samples, and the area $\rightarrow$ country mapping is a heuristic.
+- Security trade-offs taken knowingly: tokens in `localStorage` (exposed to XSS, mitigated by React's
+  escaping), no refresh-token rotation, and MongoDB without authentication inside the private network.
+- No cloud deployment.
+
+**What we would improve.** Move CPU-bound work off the event loop (`to_thread` or a worker), add a
+circuit breaker per source and per-user rate limiting, rotate refresh tokens and store them in
+`HttpOnly` cookies, and deploy the stack to a cloud provider.
 
 ::: {#refs}
 :::

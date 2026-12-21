@@ -1,4 +1,4 @@
-"""Punt d'entrada: crea l'app, registra middleware, routers, gestors d'errors i el scheduler."""
+"""Entry point: creates the app, registers middleware, routers, error handlers and the scheduler."""
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -30,13 +30,13 @@ setup_logging()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """En arrencar: índexs, admin inicial, ETL interromputs, mapeig d'àrees, cache i scheduler; en aturar: scheduler i clients."""
+    """On startup: indexes, initial admin, interrupted ETLs, area mapping, cache and scheduler; on shutdown: scheduler and clients."""
     await init_db()
     await ensure_bootstrap_admin(db)
     await mark_interrupted_runs(db)
-    # Amb les dades que ja hi ha: un canvi del mapeig s'aplica sense esperar cap ETL
+    # With the data already there: a change in the mapping applies without waiting for any ETL
     await rebuild_area_map(db, datetime.now(UTC))
-    await analytics_cache.invalidate()  # Les dades o el codi poden haver canviat amb l'API aturada
+    await analytics_cache.invalidate()  # The data or the code may have changed while the API was stopped
     await start_scheduler(db)
     yield
     stop_scheduler()

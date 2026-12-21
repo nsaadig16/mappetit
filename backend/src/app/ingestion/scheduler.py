@@ -1,4 +1,4 @@
-"""APScheduler: programa els ETLs segons ETL_*_CRON; evita execucions simultànies de la mateixa font."""
+"""APScheduler: schedules the ETLs according to ETL_*_CRON; avoids simultaneous runs of the same source."""
 from datetime import UTC, datetime, timedelta
 
 import structlog
@@ -14,9 +14,9 @@ from app.ingestion.sources import ETLS
 
 logger = structlog.get_logger(__name__)
 
-# Els cron s'interpreten en UTC (la imatge del backend no porta la base de dades de zones horàries)
+# Cron expressions are interpreted in UTC (the backend image does not ship the time zone database)
 TIMEZONE = UTC
-# En arrencar, si una font no té cap execució correcta en aquest temps, s'executa de seguida
+# At startup, if a source has no successful run within this time, it is run straight away
 STARTUP_REFRESH_AFTER = timedelta(hours=24)
 STARTUP_DELAY = timedelta(seconds=10)
 
@@ -24,12 +24,12 @@ _scheduler: AsyncIOScheduler | None = None
 
 
 def cron_for(source: EtlSource) -> str:
-    """Expressió cron configurada per a una font (ETL_MEALDB_CRON, ETL_COUNTRIES_CRON)."""
+    """Cron expression configured for a source (ETL_MEALDB_CRON, ETL_COUNTRIES_CRON)."""
     return {"mealdb": settings.etl_mealdb_cron, "countries": settings.etl_countries_cron}[source]
 
 
 def cron_interval(cron: str) -> timedelta:
-    """Temps entre dues execucions seguides d'una expressió cron (base de la regla de `degraded`)."""
+    """Time between two consecutive runs of a cron expression (base of the `degraded` rule)."""
     trigger = CronTrigger.from_crontab(cron, timezone=TIMEZONE)
     first = trigger.get_next_fire_time(None, datetime.now(TIMEZONE))
     second = trigger.get_next_fire_time(first, first + timedelta(seconds=1))
@@ -37,13 +37,13 @@ def cron_interval(cron: str) -> timedelta:
 
 
 async def _scheduled_run(source: EtlSource) -> None:
-    """Feina del scheduler: executa l'ETL d'una font (si ja n'hi ha un en curs, se salta)."""
+    """Scheduler job: runs a source's ETL (skipped if one is already in progress)."""
     structlog.contextvars.clear_contextvars()
     await ETLS[source]().run("scheduled")
 
 
 def _add_jobs(scheduler: AsyncIOScheduler) -> None:
-    """Registra una feina cron per font."""
+    """Registers one cron job per source."""
     for source in ETLS:
         scheduler.add_job(
             _scheduled_run,
@@ -51,13 +51,13 @@ def _add_jobs(scheduler: AsyncIOScheduler) -> None:
             args=[source],
             id=f"etl:{source}",
             max_instances=1,
-            coalesce=True,  # Si se n'han perdut diverses (API aturada), només se n'executa una
+            coalesce=True,  # If several were missed (API stopped), only one is run
             misfire_grace_time=3600,
         )
 
 
 async def _schedule_startup_refresh(scheduler: AsyncIOScheduler, db: AsyncDatabase) -> None:
-    """Programa una execució immediata de les fonts sense dades recents (clon net o API aturada dies)."""
+    """Schedules an immediate run of the sources without recent data (fresh clone or API stopped for days)."""
     now = datetime.now(UTC)
     for source in ETLS:
         last = await get_last_run(db, source, status="success")
@@ -73,7 +73,7 @@ async def _schedule_startup_refresh(scheduler: AsyncIOScheduler, db: AsyncDataba
 
 
 async def start_scheduler(db: AsyncDatabase) -> None:
-    """Arrenca el scheduler dins del bucle d'esdeveniments de l'API (si ETL_SCHEDULER_ENABLED)."""
+    """Starts the scheduler inside the API's event loop (if ETL_SCHEDULER_ENABLED)."""
     global _scheduler
     if not settings.etl_scheduler_enabled:
         logger.info("etl_scheduler_disabled")
@@ -86,7 +86,7 @@ async def start_scheduler(db: AsyncDatabase) -> None:
 
 
 def stop_scheduler() -> None:
-    """Atura el scheduler sense esperar les feines en curs (BaseETL les marca com a interrompudes)."""
+    """Stops the scheduler without waiting for running jobs (BaseETL marks them as interrupted)."""
     global _scheduler
     if _scheduler is not None and _scheduler.running:
         _scheduler.shutdown(wait=False)
@@ -94,7 +94,7 @@ def stop_scheduler() -> None:
 
 
 def next_run(source: EtlSource) -> datetime | None:
-    """Pròxima execució programada d'una font (None si el scheduler no està actiu)."""
+    """Next scheduled run of a source (None if the scheduler is not running)."""
     if _scheduler is None:
         return None
     job = _scheduler.get_job(f"etl:{source}")
@@ -102,5 +102,5 @@ def next_run(source: EtlSource) -> datetime | None:
 
 
 def scheduler_running() -> bool:
-    """Indica si el scheduler està actiu."""
+    """Whether the scheduler is running."""
     return _scheduler is not None and _scheduler.running

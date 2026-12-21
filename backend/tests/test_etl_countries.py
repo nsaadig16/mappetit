@@ -1,4 +1,4 @@
-"""ETL de REST Countries amb l'API mockejada (respx): transformació, paginació, idempotència i errors 4xx."""
+"""REST Countries ETL with the API mocked (respx): transformation, pagination, idempotency and 4xx errors."""
 import httpx
 import pytest
 import respx
@@ -13,7 +13,7 @@ URL = f"{settings.countries_base_url.rstrip('/')}/countries/v5"
 
 
 def country(code: str, name: str, **extra) -> dict:
-    """País amb la forma niada de la v5."""
+    """Country with the nested v5 shape."""
     return {
         "codes": {"alpha_3": code},
         "names": {"common": name, "official": f"Republic of {name}"},
@@ -30,13 +30,13 @@ def country(code: str, name: str, **extra) -> dict:
 
 
 def page(objects: list[dict], *, more: bool) -> dict:
-    """Embolcall de la resposta paginada de la v5."""
+    """Envelope of the v5 paginated response."""
     return {"data": {"objects": objects, "meta": {"total": 3, "count": len(objects), "more": more}}}
 
 
 @pytest.fixture(autouse=True)
 def no_wait(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Sense esperes entre reintents ni entre pàgines."""
+    """No waits between retries or between pages."""
     monkeypatch.setattr(http_client, "_wait", lambda state: 0)
     monkeypatch.setattr(http_client.RateLimiter, "wait", _no_wait)
 
@@ -45,11 +45,11 @@ async def _no_wait(self) -> None:
     return None
 
 
-# --- Sense BD ---------------------------------------------------------------------------------
+# --- No DB ------------------------------------------------------------------------------------
 
 
 def test_transform_maps_v5_fields() -> None:
-    """Mapeja codes.alpha_3, area.kilometers, demonyms.eng.m i la capital principal."""
+    """Maps codes.alpha_3, area.kilometers, demonyms.eng.m and the primary capital."""
     doc = CountriesETL().transform(country("esp", "Spain"))
     assert doc.cca3 == "ESP"
     assert doc.area == 500.5
@@ -59,28 +59,28 @@ def test_transform_maps_v5_fields() -> None:
 
 
 def test_transform_accepts_flat_dotted_keys() -> None:
-    """Si response_fields retorna claus aplanades ("codes.alpha_3"), també funciona."""
+    """If response_fields returns flattened keys ("codes.alpha_3"), it also works."""
     raw = {"codes.alpha_3": "PRT", "names.common": "Portugal", "area.kilometers": 92090}
     doc = CountriesETL().transform(raw)
     assert (doc.cca3, doc.name_common, doc.area) == ("PRT", "Portugal", 92090)
 
 
 def test_describe_identifies_skipped_country() -> None:
-    """Els països descartats surten al log amb el nom i el codi que tinguin."""
+    """Dropped countries appear in the log with whatever name and code they have."""
     etl = CountriesETL()
     assert etl.describe({"names": {"common": "Somewhere"}, "codes": {"alpha_2": "XS"}}) == "Somewhere / XS"
     assert etl.describe({}) is None
 
 
 def test_transform_rejects_country_without_code() -> None:
-    """Un país sense codi alpha-3 és invàlid (BaseETL el compta com a `skipped`)."""
+    """A country without an alpha-3 code is invalid (BaseETL counts it as `skipped`)."""
     with pytest.raises(ValueError):
         CountriesETL().transform({"names": {"common": "Nowhere"}})
 
 
 @respx.mock
 async def test_extract_follows_pagination_with_bearer_key() -> None:
-    """Demana pàgines fins que `more` és fals i envia la clau a la capçalera, no a la URL."""
+    """Requests pages until `more` is false and sends the key in the header, not in the URL."""
     route = respx.get(URL)
     route.side_effect = [
         httpx.Response(200, json=page([country("ESP", "Spain"), country("FRA", "France")], more=True)),
@@ -95,12 +95,12 @@ async def test_extract_follows_pagination_with_bearer_key() -> None:
     assert "api-key" not in str(first.url)
 
 
-# --- Amb BD (fixtures de conftest.py) ---------------------------------------------------------
+# --- With DB (conftest.py fixtures) -----------------------------------------------------------
 
 
 @respx.mock
 def test_run_is_idempotent(client) -> None:
-    """Dues execucions seguides no creen duplicats; la segona no reescriu res."""
+    """Two consecutive runs create no duplicates; the second one rewrites nothing."""
     respx.get(URL).respond(200, json=page([country("ESP", "Spain"), country("FRA", "France")], more=False))
 
     first = client.portal.call(CountriesETL().run, "manual")
@@ -113,7 +113,7 @@ def test_run_is_idempotent(client) -> None:
 
 @respx.mock
 def test_invalid_key_fails_without_retry_and_api_stays_up(client) -> None:
-    """Un 401 (clau invàlida) no es reintenta, l'execució queda `failed` i l'API continua responent."""
+    """A 401 (invalid key) is not retried, the run ends `failed` and the API keeps responding."""
     route = respx.get(URL).respond(401, json={"error": "invalid key"})
 
     run = client.portal.call(CountriesETL().run, "manual")

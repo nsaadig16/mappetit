@@ -1,4 +1,4 @@
-"""ETL REST Countries v5: una crida paginada (limit=100) amb response_fields, upsert per cca3 + content_hash."""
+"""REST Countries v5 ETL: one paginated call (limit=100) with response_fields, upsert by cca3 + content_hash."""
 from collections.abc import AsyncIterator
 from typing import Any, ClassVar
 
@@ -11,12 +11,12 @@ from app.ingestion.http_client import RateLimiter, get_json
 from app.ingestion.mapping import rebuild_area_map
 from app.ingestion.models import COUNTRIES, Country, EtlSource
 
-PAGE_SIZE = 100  # Màxim del pla gratuït (per sobre retorna 403)
-MAX_PAGES = 5  # Seguretat: hi ha ~250 països (3 pàgines); mai més de 5 peticions per execució
-# Només els camps que fem servir (l'enunciat demana guardar només la part rellevant)
+PAGE_SIZE = 100  # Maximum of the free plan (above it returns 403)
+MAX_PAGES = 5  # Safety: there are ~250 countries (3 pages); never more than 5 requests per run
+# Only the fields we use (the assignment asks to store only the relevant part)
 RESPONSE_FIELDS = (
     "codes.alpha_3",
-    "codes.alpha_2",  # Només per identificar als logs els països sense alpha-3
+    "codes.alpha_2",  # Only to identify in the logs the countries without alpha-3
     "names.common",
     "names.official",
     "region",
@@ -31,7 +31,7 @@ RESPONSE_FIELDS = (
 
 
 def _field(raw: dict[str, Any], path: str) -> Any:
-    """Llegeix un camp per ruta amb punts; accepta l'objecte niat o la clau aplanada ("codes.alpha_3")."""
+    """Reads a field by dotted path; accepts the nested object or the flattened key ("codes.alpha_3")."""
     if path in raw:
         return raw[path]
     value: Any = raw
@@ -43,7 +43,7 @@ def _field(raw: dict[str, Any], path: str) -> Any:
 
 
 def _clean_str(value: Any) -> str | None:
-    """Text sense espais sobrants; None si és buit o no és text."""
+    """Text without extra spaces; None if empty or not text."""
     if not isinstance(value, str):
         return None
     value = " ".join(value.split())
@@ -51,7 +51,7 @@ def _clean_str(value: Any) -> str | None:
 
 
 def _capital(capitals: Any) -> str | None:
-    """Nom de la capital: la marcada com a principal o, si no n'hi ha, la primera."""
+    """Name of the capital: the one marked as primary or, if there is none, the first."""
     if not isinstance(capitals, list) or not capitals:
         return None
     primary = next(
@@ -62,7 +62,7 @@ def _capital(capitals: Any) -> str | None:
 
 
 def _demonym(demonyms: Any) -> str | None:
-    """Gentilici en anglès (masculí; en anglès coincideix amb el femení)."""
+    """English demonym (masculine; in English it matches the feminine)."""
     if not isinstance(demonyms, dict):
         return None
     eng = demonyms.get("eng") or {}
@@ -70,20 +70,20 @@ def _demonym(demonyms: Any) -> str | None:
 
 
 class CountriesETL(BaseETL):
-    """Descarrega tots els països de REST Countries v5 i els desa a `countries` (`_id` = cca3)."""
+    """Downloads all the countries from REST Countries v5 and stores them in `countries` (`_id` = cca3)."""
 
     source: ClassVar[EtlSource] = "countries"
     collection: ClassVar[str] = COUNTRIES
 
     def __init__(self, db: AsyncDatabase | None = None) -> None:
         super().__init__(db)
-        # 20 peticions / 10 s a Cloudflare: amb 3 peticions no cal, però evita ràfegues en reintents
+        # 20 requests / 10 s at Cloudflare: with 3 requests it is not needed, but it avoids bursts on retries
         self.rate_limiter = RateLimiter(0.5)
 
     async def extract(self) -> AsyncIterator[list[dict[str, Any]]]:
-        """Recorre les pàgines de /countries/v5 fins que `meta.more` és fals."""
+        """Walks the pages of /countries/v5 until `meta.more` is false."""
         url = f"{settings.countries_base_url.rstrip('/')}/countries/v5"
-        # La clau va a la capçalera, mai a la URL (que es pot loguejar)
+        # The key goes in the header, never in the URL (which may be logged)
         headers = {"Authorization": f"Bearer {settings.countries_api_key}"}
         offset = 0
         for _ in range(MAX_PAGES):
@@ -106,12 +106,12 @@ class CountriesETL(BaseETL):
             offset += len(objects)
 
     async def after_load(self, run_id: str) -> None:
-        """Recalcula el mapeig àrea -> país, que depèn de les dues fonts, i invalida la cache d'analítica."""
+        """Recomputes the area -> country mapping, which depends on both sources, and invalidates the analytics cache."""
         await rebuild_area_map(self.db, utcnow())
         await analytics_cache.invalidate()
 
     def describe(self, raw: dict[str, Any]) -> str | None:
-        """Nom i codis del país per als logs, per saber quins es descarten."""
+        """Name and codes of the country for the logs, to know which ones are dropped."""
         parts = [
             _clean_str(_field(raw, "names.common")) or _clean_str(_field(raw, "names.official")),
             _clean_str(_field(raw, "codes.alpha_3")) or _clean_str(_field(raw, "codes.alpha_2")),
@@ -119,7 +119,7 @@ class CountriesETL(BaseETL):
         return " / ".join(p for p in parts if p) or None
 
     def transform(self, raw: dict[str, Any]) -> Country:
-        """Normalitza un país de la v5 al document `Country`; sense cca3 o nom es descarta."""
+        """Normalizes a v5 country into the `Country` document; without cca3 or name it is dropped."""
         cca3 = _clean_str(_field(raw, "codes.alpha_3"))
         name_common = _clean_str(_field(raw, "names.common"))
         if not cca3 or not name_common:

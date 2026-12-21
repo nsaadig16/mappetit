@@ -1,10 +1,10 @@
-"""Prova de càrrega de Mappetit amb Locust (mai contra les APIs públiques, només contra la nostra plataforma)."""
+"""Mappetit load test with Locust (never against the public APIs, only against our platform)."""
 import os
 
 import requests
 from locust import HttpUser, between, events, task
 
-# Usuari de proves compartit per tots els usuaris virtuals; es crea si no existeix.
+# Test user shared by all the virtual users; it is created if it does not exist.
 USERNAME = os.getenv("LOADTEST_USERNAME", "loadtest")
 PASSWORD = os.getenv("LOADTEST_PASSWORD", "loadtest-password")
 
@@ -13,10 +13,10 @@ _token: str | None = None
 
 @events.test_start.add_listener
 def login_once(environment, **_kwargs):
-    """Registra l'usuari de proves i hi fa login una sola vegada, abans de la càrrega.
+    """Registers the test user and logs in only once, before the load.
 
-    El hash argon2 és lent a propòsit: si cada usuari virtual fes login, l'arrencada
-    saturaria el backend i contaminaria les mesures.
+    The argon2 hash is slow on purpose: if each virtual user logged in, the startup
+    would saturate the backend and contaminate the measurements.
     """
     global _token
     creds = {"username": USERNAME, "password": PASSWORD}
@@ -29,20 +29,20 @@ def login_once(environment, **_kwargs):
 
 
 class ApiUser(HttpUser):
-    """Usuari autenticat que consulta l'analítica i l'estat de la plataforma."""
+    """Authenticated user that queries the analytics and the state of the platform."""
 
     wait_time = between(0.5, 1.5)
 
     def on_start(self):
-        """Fa servir el token compartit obtingut a `login_once`."""
+        """Uses the shared token obtained in `login_once`."""
         self.headers = {"Authorization": f"Bearer {_token}"}
 
     @task(3)
     def similarity(self):
-        """Endpoint analític més costós: matriu de Jaccard entre totes les cuines."""
+        """Most expensive analytics endpoint: Jaccard matrix between all the cuisines."""
         self.client.get("/analytics/similarity", headers=self.headers, name="/analytics/similarity")
 
     @task(1)
     def health(self):
-        """Endpoint lleuger de referència (BD + estat de les fonts)."""
+        """Lightweight reference endpoint (DB + state of the sources)."""
         self.client.get("/health", name="/health")

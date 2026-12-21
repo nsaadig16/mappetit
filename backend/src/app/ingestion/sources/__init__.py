@@ -1,4 +1,4 @@
-"""ETL de cada font externa i registre per nom (el fan servir el scheduler i els endpoints /etl)."""
+"""ETL of each external source and registry by name (used by the scheduler and the /etl endpoints)."""
 from app.ingestion.base import BaseETL
 from app.ingestion.models import EtlSource
 from app.ingestion.sources.mealdb import MealDbETL
